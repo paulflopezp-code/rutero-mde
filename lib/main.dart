@@ -68,8 +68,7 @@ const bool kSeccionServicios    = false;  // Chip y sección Servicios (pendient
 const bool kSeccionBogota       = false;  // Ciudad Bogotá activa en kCiudadesRegistradas
 const bool kSeccionRankings     = true;   // Sección Rankings / Insignias visible
 
-// WhatsApp Alianza Local Tours — movido de clase a constante top-level (TODO 16/05/2026)
-const String kWhatsappAlianza = '573148057983';  // Alianza Local Tours (confirmado 20/05/2026)
+const String kWhatsappAlianza = '573148057983';  // Alianza Local Tours
 
 // ─── GOOGLE PLACES PHOTO — eliminado 21/05/2026 ────────────────
 // Las fotos de referencia de sitios fueron removidas intencionalmente.
