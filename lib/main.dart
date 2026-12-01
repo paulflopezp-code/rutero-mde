@@ -24410,7 +24410,7 @@ class CircuitoFestival {
   bool get esSushi    => skin == 'arcade_sushi' || id == 'sushi_mde_2027';
   bool get esCerveza  => tipo == 'cerveza_artesanal' || skin == 'craft_beer';
   // Circuitos prospecto que NO deben mostrarse en la lista pública todavía
-  bool get esProspecto => id.contains('museo') || id.contains('coleccionista');
+  bool get esProspecto => false; // museos activado dic 2026
 
   Color get colorGradienteA {
     try { return Color(int.parse(gradienteHero[0].replaceAll('#', '0xFF'))); }
@@ -25326,10 +25326,10 @@ class _CircuitoCardGrande extends StatelessWidget {
                 child: Stack(children: [
                   // Imagen hardcodeada del torneo (asset local)
                   Positioned.fill(child: Image.asset(
-                    'assets/images/rutas/Batalla de Sushi_Arcade.jpg',
+                    'assets/images/rutas/batalla_de_sushi_arcade.jpg',
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => Image.asset(
-                      'assets/images/rutas/Batalla de Sushi_Arcade.png',
+                      'assets/images/rutas/batalla_de_sushi_arcade.png',
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => Container(color: _ArcC.bg)))),
                   // Overlay scanlines estilo arcade
