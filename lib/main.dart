@@ -24338,6 +24338,9 @@ class CircuitoFestival {
   final String skin;
   /// Indica si el circuito usa datos de demostración (fighters placeholder)
   final bool esDemoData;
+  /// Precios del menú para circuitos tipo Sushi.
+  /// Mapa con claves: sushi, sushiSoda, sushiCerveza (valores en COP).
+  final Map<String, int> precios;
 
   const CircuitoFestival({
     required this.id,
@@ -24362,6 +24365,7 @@ class CircuitoFestival {
     this.nombreEN = '',
     this.skin = '',
     this.esDemoData = false,
+    this.precios = const {},
   });
 
   factory CircuitoFestival.fromFirestore(String docId, Map<String, dynamic> d,
@@ -24389,6 +24393,17 @@ class CircuitoFestival {
       nombreEN: d['nombreEN']?.toString() ?? '',
       skin:     d['skin']?.toString() ?? '',
       esDemoData: d['esDemoData'] as bool? ?? false,
+      precios: () {
+        final raw = d['precios'];
+        if (raw is Map) {
+          return {
+            'sushi':        (raw['sushi'] as num?)?.toInt() ?? 0,
+            'sushiSoda':    (raw['sushiSoda'] as num?)?.toInt() ?? 0,
+            'sushiCerveza': (raw['sushiCerveza'] as num?)?.toInt() ?? 0,
+          };
+        }
+        return <String, int>{};
+      }(),
     );
   }
 
@@ -25311,10 +25326,10 @@ class _CircuitoCardGrande extends StatelessWidget {
                 child: Stack(children: [
                   // Imagen hardcodeada del torneo (asset local)
                   Positioned.fill(child: Image.asset(
-                    'assets/images/rutas/Batalla de Sushi_ Arcade.jpg',
+                    'assets/images/rutas/Batalla de Sushi_Arcade.jpg',
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => Image.asset(
-                      'assets/images/rutas/Batalla de Sushi_ Arcade.png',
+                      'assets/images/rutas/Batalla de Sushi_Arcade.png',
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => Container(color: _ArcC.bg)))),
                   // Overlay scanlines estilo arcade
@@ -25491,12 +25506,17 @@ class _CircuitoCardGrande extends StatelessWidget {
               child: Stack(children: [
                 // Imagen de fondo si existe, si no patrón decorativo
                 if (c.imagenAsset.isNotEmpty)
-                  Positioned.fill(child: Image.asset(
-                    c.imagenAsset, fit: BoxFit.cover,
-                    errorBuilder: (ctx, err, stack) {
-                      debugPrint('❌ imagenAsset falla: "${c.imagenAsset}" — $err');
-                      return CustomPaint(painter: _LeafPatternPainter());
-                    }))
+                  Positioned.fill(child: c.imagenAsset.startsWith('http')
+                    ? Image.network(c.imagenAsset, fit: BoxFit.cover,
+                        errorBuilder: (ctx, err, stack) {
+                          debugPrint('❌ imagenAsset network falla: "${c.imagenAsset}" — $err');
+                          return CustomPaint(painter: _LeafPatternPainter());
+                        })
+                    : Image.asset(c.imagenAsset, fit: BoxFit.cover,
+                        errorBuilder: (ctx, err, stack) {
+                          debugPrint('❌ imagenAsset falla: "${c.imagenAsset}" — $err');
+                          return CustomPaint(painter: _LeafPatternPainter());
+                        }))
                 else
                   Positioned.fill(child: CustomPaint(painter: _LeafPatternPainter())),
                 // Rock/Cerveza: overlay más oscuro para look nocturno
@@ -26324,6 +26344,8 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
   String _filtroTab = 'todos';
   bool _instruccionesExpandido = false;
   bool _contextoExpandido = false;
+  bool _listaPendientesExpandida = true;   // lista bares colapsable
+  bool _listaVisitadosExpandida  = false;  // visitados colapsados por defecto
   String _filtroZona = 'todos';
   _NivelPasaporte? _nivelPrevio;
 
@@ -26494,12 +26516,17 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
               child: Stack(children: [
                 // Imagen hero si existe
                 if (c.imagenAsset.isNotEmpty)
-                  Positioned.fill(child: Image.asset(
-                    c.imagenAsset, fit: BoxFit.cover,
-                    errorBuilder: (ctx, err, stack) {
-                      debugPrint('❌ imagenAsset hero falla: "${c.imagenAsset}" — $err');
-                      return CustomPaint(painter: _LeafPatternPainter());
-                    }))
+                  Positioned.fill(child: c.imagenAsset.startsWith('http')
+                    ? Image.network(c.imagenAsset, fit: BoxFit.cover,
+                        errorBuilder: (ctx, err, stack) {
+                          debugPrint('❌ imagenAsset hero network falla: "${c.imagenAsset}" — $err');
+                          return CustomPaint(painter: _LeafPatternPainter());
+                        })
+                    : Image.asset(c.imagenAsset, fit: BoxFit.cover,
+                        errorBuilder: (ctx, err, stack) {
+                          debugPrint('❌ imagenAsset hero falla: "${c.imagenAsset}" — $err');
+                          return CustomPaint(painter: _LeafPatternPainter());
+                        }))
                 else
                   Positioned.fill(child: CustomPaint(painter: _LeafPatternPainter())),
                 // Overlay oscuro para legibilidad (Rock/Cerveza: más oscuro)
@@ -26575,15 +26602,24 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
                             fontWeight: FontWeight.w800))),
                   ]),
                   const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: _total > 0 ? _visitadas / _total : 0,
-                      backgroundColor: RDSColor.surface,
-                      color: c.colorGradienteA,
-                      minHeight: 6)),
+                  // ── Barra de progreso con marcadores 40%/80% para Rock ──
+                  if (c.tipo == 'musico')
+                    _BarraProgresoRock(
+                      visitadas: _visitadas,
+                      total: _total,
+                      colorAccento: c.colorGradienteA,
+                    )
+                  else
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: _total > 0 ? _visitadas / _total : 0,
+                        backgroundColor: RDSColor.surface,
+                        color: c.colorGradienteA,
+                        minHeight: 6)),
                   const SizedBox(height: 12),
-                  // ── Widget de nivel ──────────────────────────────────────
+                  // ── Widget de nivel (oculto para Rock: los hitos ya están en _BarraProgresoRock) ──
+                  if (c.tipo != 'musico')
                   Builder(builder: (_) {
                     final bool esRock = c.tipo == 'musico';
                     final nivelActual = _NivelPasaporte.actualConLista(_visitadas,
@@ -26757,84 +26793,34 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
           // ── Contexto del circuito (colapsable) ──────────────────────────
           if (c.contexto.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: GestureDetector(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: _CardInfoCircuito(
+                acento: c.colorGradienteA,
+                titulo: t('Sobre este circuito', 'About this circuit'),
+                icono: Icons.local_fire_department_rounded,
+                contenido: kLang == 'en' && c.contextoEN.isNotEmpty
+                    ? c.contextoEN : c.contexto,
+                expandido: _contextoExpandido,
                 onTap: () => setState(() => _contextoExpandido = !_contextoExpandido),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: RDSColor.card,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: c.colorGradienteA.withOpacity(0.25))),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Icon(Icons.info_outline_rounded, color: c.colorGradienteA, size: 16),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(t('Sobre este circuito', 'About this circuit'),
-                          style: TextStyle(color: c.colorGradienteA, fontSize: 11,
-                            fontWeight: FontWeight.w700, letterSpacing: 0.8))),
-                      Icon(
-                        _contextoExpandido
-                            ? Icons.keyboard_arrow_up_rounded
-                            : Icons.keyboard_arrow_down_rounded,
-                        color: c.colorGradienteA, size: 18),
-                    ]),
-                    AnimatedCrossFade(
-                      firstChild: const SizedBox.shrink(),
-                      secondChild: Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          kLang == 'en' && c.contextoEN.isNotEmpty ? c.contextoEN : c.contexto,
-                          style: const TextStyle(color: RDSColor.textMuted,
-                            fontSize: 13, height: 1.5))),
-                      crossFadeState: _contextoExpandido
-                          ? CrossFadeState.showSecond
-                          : CrossFadeState.showFirst,
-                      duration: const Duration(milliseconds: 250)),
-                  ])))),
+                esRock: c.tipo == 'musico',
+                modoInstrucciones: false,
+              )),
 
           // ── Instrucciones del circuito ───────────────────────────────────
           if (c.instrucciones.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: GestureDetector(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: _CardInfoCircuito(
+                acento: c.colorGradienteA,
+                titulo: t('Cómo participar', 'How to participate'),
+                icono: Icons.route_rounded,
+                contenido: kLang == 'en' && c.instruccionesEN.isNotEmpty
+                    ? c.instruccionesEN : c.instrucciones,
+                expandido: _instruccionesExpandido,
                 onTap: () => setState(() => _instruccionesExpandido = !_instruccionesExpandido),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: RDSColor.card,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: c.colorGradienteA.withOpacity(0.25))),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Icon(Icons.list_alt_rounded, color: c.colorGradienteA, size: 16),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(t('Cómo participar', 'How to participate'),
-                          style: TextStyle(color: c.colorGradienteA, fontSize: 11,
-                            fontWeight: FontWeight.w700, letterSpacing: 0.8))),
-                      Icon(
-                        _instruccionesExpandido
-                            ? Icons.keyboard_arrow_up_rounded
-                            : Icons.keyboard_arrow_down_rounded,
-                        color: c.colorGradienteA, size: 18),
-                    ]),
-                    AnimatedCrossFade(
-                      firstChild: const SizedBox.shrink(),
-                      secondChild: Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          kLang == 'en' && c.instruccionesEN.isNotEmpty ? c.instruccionesEN : c.instrucciones,
-                          style: const TextStyle(color: RDSColor.textMuted,
-                            fontSize: 13, height: 1.5))),
-                      crossFadeState: _instruccionesExpandido
-                          ? CrossFadeState.showSecond
-                          : CrossFadeState.showFirst,
-                      duration: const Duration(milliseconds: 250)),
-                  ])))),
+                esRock: c.tipo == 'musico',
+                modoInstrucciones: true,
+              )),
 
           // Tabs estado
           Padding(
@@ -26875,31 +26861,55 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
                 (p) => !(_progreso[p.id] ?? false));
             final widgets = <Widget>[];
 
-            // Separador sección estilo grunge-rock
-            Widget _separadorRock(String label) => Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-              child: Row(children: [
-                Text('//', style: TextStyle(
-                  color: c.colorGradienteA.withOpacity(0.45),
-                  fontSize: 11, fontWeight: FontWeight.w900,
-                  fontFamily: 'SpaceGrotesk', letterSpacing: 1.5)),
-                const SizedBox(width: 6),
-                Text(label.toUpperCase(), style: TextStyle(
-                  color: RDSColor.textMuted.withOpacity(0.55),
-                  fontSize: 10, fontWeight: FontWeight.w700,
-                  fontFamily: 'SpaceGrotesk', letterSpacing: 2.5)),
-                const SizedBox(width: 6),
-                Expanded(child: Container(
-                  height: 1,
-                  color: c.colorGradienteA.withOpacity(0.12))),
-                const SizedBox(width: 6),
-                Text('//', style: TextStyle(
-                  color: c.colorGradienteA.withOpacity(0.45),
-                  fontSize: 11, fontWeight: FontWeight.w900,
-                  fontFamily: 'SpaceGrotesk', letterSpacing: 1.5)),
-              ]));
+            // ── Separador colapsable estilo grunge-rock ───────────────────
+            Widget _separadorRockColapsable({
+              required String label,
+              required int count,
+              required bool expandido,
+              required VoidCallback onTap,
+            }) => GestureDetector(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Row(children: [
+                  Text('//', style: TextStyle(
+                    color: c.colorGradienteA.withOpacity(0.45),
+                    fontSize: 11, fontWeight: FontWeight.w900,
+                    fontFamily: 'SpaceGrotesk', letterSpacing: 1.5)),
+                  const SizedBox(width: 6),
+                  Text(label.toUpperCase(), style: TextStyle(
+                    color: RDSColor.textMuted.withOpacity(0.65),
+                    fontSize: 10, fontWeight: FontWeight.w800,
+                    fontFamily: 'SpaceGrotesk', letterSpacing: 2.0)),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: c.colorGradienteA.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(10)),
+                    child: Text('$count', style: TextStyle(
+                      color: c.colorGradienteA,
+                      fontSize: 9, fontWeight: FontWeight.w800))),
+                  const SizedBox(width: 6),
+                  Expanded(child: Container(
+                    height: 1,
+                    color: c.colorGradienteA.withOpacity(0.10))),
+                  const SizedBox(width: 6),
+                  AnimatedRotation(
+                    turns: expandido ? 0 : -0.5,
+                    duration: const Duration(milliseconds: 200),
+                    child: Icon(Icons.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: c.colorGradienteA.withOpacity(0.55))),
+                ])));
 
-            // Si es modo Todos, agregar separadores entre pendientes y visitados
+            // Contar pendientes y visitados para el badge del header
+            final totalPendientes = paradas.where(
+                (p) => !(_progreso[p.id] ?? false)).length;
+            final totalVisitados = paradas.where(
+                (p) => _progreso[p.id] ?? false).length;
+
+            // Si es modo Todos, agregar separadores colapsables entre pendientes y visitados
             bool sepVisitadosAdded = false;
             bool sepPendientesAdded = false;
 
@@ -26908,17 +26918,34 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
               final visitada = _progreso[parada.id] ?? false;
               final esSiguiente = esRock && !visitada && i == primerPendienteIdx;
 
-              // Separadores de sección (solo en tab "todos" o si el filtro agrupa)
+              // Separadores colapsables (solo en tab "todos" para Rock)
               if (esRock && _filtroTab == 'todos') {
                 if (!visitada && !sepPendientesAdded) {
                   sepPendientesAdded = true;
-                  if (primerPendienteIdx > 0)
-                    widgets.add(_separadorRock('Pendientes'));
+                  if (primerPendienteIdx > 0 || totalVisitados > 0)
+                    widgets.add(_separadorRockColapsable(
+                      label: 'Pendientes',
+                      count: totalPendientes,
+                      expandido: _listaPendientesExpandida,
+                      onTap: () => setState(
+                          () => _listaPendientesExpandida = !_listaPendientesExpandida),
+                    ));
                 }
                 if (visitada && !sepVisitadosAdded) {
                   sepVisitadosAdded = true;
-                  widgets.add(_separadorRock('Conquistados'));
+                  widgets.add(_separadorRockColapsable(
+                    label: 'Conquistados',
+                    count: totalVisitados,
+                    expandido: _listaVisitadosExpandida,
+                    onTap: () => setState(
+                        () => _listaVisitadosExpandida = !_listaVisitadosExpandida),
+                  ));
                 }
+              }
+              // Si la sección está colapsada, no agregar la parada
+              if (esRock && _filtroTab == 'todos') {
+                if (!visitada && !_listaPendientesExpandida) continue;
+                if (visitada && !_listaVisitadosExpandida) continue;
               }
 
               // Línea informativa secundaria — teaser del bar
@@ -26941,6 +26968,37 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
                 }
               }
 
+              // ── Card compacta para visitados (Rock) ──────────────────────
+              if (esRock && visitada) {
+                widgets.add(GestureDetector(
+                  onTap: () async {
+                    await RuteroNav.push(context, PasaporteParadaScreen(
+                      circuito: c, parada: parada, visitada: visitada));
+                    _cargarProgreso(verificarNivel: true);
+                  },
+                  child: Container(
+                    margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0E110E),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: RDSColor.green.withOpacity(0.18))),
+                    child: Row(children: [
+                      Text(parada.emoji,
+                        style: const TextStyle(fontSize: 16)),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(parada.nombre,
+                        style: const TextStyle(
+                          color: RDSColor.textMuted,
+                          fontSize: 12, fontWeight: FontWeight.w600))),
+                      const Icon(Icons.check_circle_rounded,
+                        color: RDSColor.green, size: 15),
+                    ]))));
+                continue;
+              }
+
+              // ── Card completa para pendientes ─────────────────────────────
               widgets.add(GestureDetector(
                 onTap: () async {
                   await RuteroNav.push(context, PasaporteParadaScreen(
@@ -27378,7 +27436,7 @@ class _SushiArcadeScreenState extends State<_SushiArcadeScreen>
     ('📍', 'Check-in GPS en restaurante', '+100 XP'),
     ('⭐', 'Calificar el plato (3 dimensiones)', '+150 XP'),
     ('📸', 'Foto de tu experiencia con marca de agua', '+100 XP'),
-    ('🏁', 'Completar los 15 restaurantes', '+500 XP'),
+    ('🏁', 'Completar los 10 restaurantes', '+500 XP'),
     ('🔗', 'Compartir en redes sociales', '+50 XP'),
     ('🏆', 'Liderar el jurado popular', '+200 XP'),
   ];
@@ -28225,192 +28283,56 @@ class _SushiArcadeScreenState extends State<_SushiArcadeScreen>
       child: Text(label, style: _pxS(5.5, color)));
   }
 
-  // ══ TAB MAPA ═════════════════════════════════════════════════════════════════
-  Widget _buildTabMapa() {
-    if (_fighters.isEmpty) {
-      return Center(child: Text('SIN RESTAURANTES AÚN', style: _pxS(7, _ArcC.fg3)));
-    }
-    // Límites del mapa basados en coords reales de los fighters
-    final lats = _fighters.map((f) => f.lat).toList();
-    final lngs = _fighters.map((f) => f.lng).toList();
-    final minLat = lats.reduce((a, b) => a < b ? a : b);
-    final maxLat = lats.reduce((a, b) => a > b ? a : b);
-    final minLng = lngs.reduce((a, b) => a < b ? a : b);
-    final maxLng = lngs.reduce((a, b) => a > b ? a : b);
-
-    return Stack(children: [
-      Column(children: [
-      // Cabecera
-      Container(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-        color: _ArcC.bg2,
-        child: Row(children: [
-          Text('🗺 MAPA DE LA BATALLA', style: _pxS(7, _ArcC.gold)),
-          const Spacer(),
-          FadeTransition(opacity: _blinkAnim,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-              color: _ArcC.red,
-              child: Text('${_fighters.length} RIVALES', style: _pxS(6, _ArcC.gold)))),
-        ])),
-      // Mapa canvas con coords reales
-      Expanded(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LayoutBuilder(
-              builder: (ctx, constraints) {
-                final size = Size(constraints.maxWidth, constraints.maxHeight);
-                return GestureDetector(
-                  onTapUp: (details) {
-                    final tap = details.localPosition;
-                    // Misma fórmula que _toCanvas en _SushiMapaPainterReal
-                    final padH = size.width  * 0.12;
-                    final padV = size.height * 0.12;
-                    final w = size.width  - padH * 2;
-                    final h = size.height - padV * 2;
-                    final latRange = (maxLat - minLat).abs() < 0.001 ? 0.05 : (maxLat - minLat);
-                    final lngRange = (maxLng - minLng).abs() < 0.001 ? 0.05 : (maxLng - minLng);
-                    int? closest;
-                    double minDist = 32; // radio de toque en px
-                    for (int i = 0; i < _fighters.length; i++) {
-                      final f = _fighters[i];
-                      final x = padH + ((f.lng - minLng) / lngRange) * w;
-                      final y = padV + ((maxLat - f.lat) / latRange) * h;
-                      final dist = (Offset(x, y) - tap).distance;
-                      if (dist < minDist) { minDist = dist; closest = i; }
-                    }
-                    if (closest != null) {
-                      setState(() {
-                        _fighterSeleccionado = _fighters[closest!];
-                        _fighterSeleccionadoIdx = closest;
-                      });
-                    }
-                  },
-                  child: CustomPaint(
-                    painter: _SushiMapaPainterReal(
-                      fighters: _fighters,
-                      minLat: minLat, maxLat: maxLat,
-                      minLng: minLng, maxLng: maxLng),
-                    child: const SizedBox.expand()));
-              })))),
-      // Lista compacta de restaurantes
-      SizedBox(
-        height: 130,
-        child: ListView.builder(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-          itemCount: _fighters.length,
-          itemBuilder: (_, i) {
-            final f = _fighters[i];
-            return GestureDetector(
-              onTap: () => _irAFighter(i),
-              child: Container(
-                width: 110,
-                margin: const EdgeInsets.only(right: 8),
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: _ArcC.panel,
-                  border: Border.all(
-                    color: f.esLider ? _ArcC.gold : _ArcC.red.withOpacity(0.3))),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: [
-                      if (f.imagenUrl.isNotEmpty)
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(2),
-                          child: Image.network(f.imagenUrl,
-                            width: 24, height: 24, fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                              Text(f.emoji, style: const TextStyle(fontSize: 14))))
-                      else
-                        Text(f.emoji, style: const TextStyle(fontSize: 14)),
-                      const SizedBox(width: 4),
-                      Text('${i + 1}', style: _pxS(6,
-                        i == 0 ? _ArcC.gold : _ArcC.fg3)),
-                    ]),
-                    const SizedBox(height: 4),
-                    Text(f.nombre, style: _pxS(4.5, _ArcC.fg),
-                      maxLines: 2, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 2),
-                    Text(f.barrio, style: _pxS(4, _ArcC.cyan),
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                    const Spacer(),
-                    Text(f.powerScore.toStringAsFixed(1),
-                      style: _pxS(7, _ArcC.gold)),
-                  ])));
-          })),
-    ]),
-      // ── Card flotante restaurante seleccionado ──────────────────────────────
-      if (_fighterSeleccionado != null)
-        Positioned(
-          bottom: 16, left: 12, right: 12,
-          child: GestureDetector(
-            onTap: () {
-              final idx = _fighterSeleccionadoIdx!;
-              setState(() { _fighterSeleccionado = null; _fighterSeleccionadoIdx = null; });
-              _irAFighter(idx);
-            },
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _ArcC.panel,
-                border: Border.all(color: _ArcC.gold.withOpacity(0.5)),
-                borderRadius: BorderRadius.circular(4)),
-              child: Row(children: [
-                // Imagen o emoji
-                if (_fighterSeleccionado!.imagenUrl.isNotEmpty)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: Image.network(
-                      _fighterSeleccionado!.imagenUrl,
-                      width: 56, height: 56, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) =>
-                        SizedBox(width: 56, height: 56,
-                          child: Center(child: Text(_fighterSeleccionado!.emoji,
-                            style: const TextStyle(fontSize: 28))))))
-                else
-                  SizedBox(width: 56, height: 56,
-                    child: Center(child: Text(_fighterSeleccionado!.emoji,
-                      style: const TextStyle(fontSize: 28)))),
-                const SizedBox(width: 12),
-                Expanded(child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_fighterSeleccionado!.restaurante,
-                      style: _pxS(7, _ArcC.gold)),
-                    const SizedBox(height: 2),
-                    Text(_fighterSeleccionado!.nombre,
-                      style: _pxS(5.5, _ArcC.fg),
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 4),
-                    Row(children: [
-                      Text('⚡ ${_fighterSeleccionado!.powerScore.toStringAsFixed(1)}',
-                        style: _pxS(5.5, _ArcC.cyan)),
-                      const SizedBox(width: 8),
-                      Text(_fighterSeleccionado!.barrio,
-                        style: _pxS(5, _ArcC.fg3)),
-                    ]),
-                  ])),
-                const SizedBox(width: 8),
-                const Icon(Icons.chevron_right_rounded, color: _ArcC.gold, size: 20),
-                GestureDetector(
-                  onTap: () => setState(() {
-                    _fighterSeleccionado = null;
-                    _fighterSeleccionadoIdx = null;
-                  }),
-                  child: const Icon(Icons.close_rounded,
-                    color: _ArcC.fg3, size: 18)),
-              ])))),
-    ]);
+  // ══ TAB XP ═══════════════════════════════════════════════════════════════════
+  Widget _buildPreciosCard() {
+    final p = widget.circuito.precios;
+    if (p.isEmpty || (p['sushi'] ?? 0) == 0) return const SizedBox.shrink();
+    String _fmt(int v) => '\$${v.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}';
+    final items = [
+      ('🍣', 'Sushi', p['sushi'] ?? 0),
+      ('🥤', 'Sushi + Soda Hatsu', p['sushiSoda'] ?? 0),
+      ('🍺', 'Sushi + Cerveza', p['sushiCerveza'] ?? 0),
+    ];
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _ArcC.panel,
+        border: Border.all(color: _ArcC.gold.withOpacity(0.4))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('💴 PRECIOS DEL MENÚ', style: _pxS(7, _ArcC.gold)),
+        const SizedBox(height: 10),
+        ...items.map((item) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(children: [
+            Text(item.$1, style: const TextStyle(fontSize: 18)),
+            const SizedBox(width: 10),
+            Expanded(child: Text(item.$2,
+              style: const TextStyle(fontSize: 13, color: _ArcC.fg2,
+                decoration: TextDecoration.none))),
+            Text(_fmt(item.$3), style: _pxS(9, _ArcC.green)),
+          ]))),
+      ]));
   }
 
-  // ══ TAB XP ═══════════════════════════════════════════════════════════════════
   Widget _buildTabXP() {
+    final c = widget.circuito;
     return ListView(padding: const EdgeInsets.only(bottom: 80), children: [
+      // ── Sobre este circuito (contexto desde Firestore) ───────────────────
+      if (c.contexto.isNotEmpty)
+        _SushiInfoCard(
+          titulo: '🍣 SOBRE ESTE CIRCUITO',
+          contenido: c.contexto,
+          acento: _ArcC.green,
+        ),
+      // ── Cómo participar (instrucciones desde Firestore) ──────────────────
+      if (c.instrucciones.isNotEmpty)
+        _SushiInfoCard(
+          titulo: '⚔ CÓMO PARTICIPAR',
+          contenido: c.instrucciones,
+          acento: _ArcC.gold,
+        ),
+      _buildPreciosCard(),
       Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
         child: Text('⭐ GUÍA DE XP', style: _pxS(10, _ArcC.gold))),
@@ -28485,6 +28407,55 @@ class _SushiArcadeScreenState extends State<_SushiArcadeScreen>
   }
 }
 
+// ── Card info circuito (contexto / instrucciones) — estilo arcade Sushi ───────
+class _SushiInfoCard extends StatefulWidget {
+  final String titulo;
+  final String contenido;
+  final Color acento;
+  const _SushiInfoCard({required this.titulo, required this.contenido, required this.acento});
+  @override
+  State<_SushiInfoCard> createState() => _SushiInfoCardState();
+}
+
+class _SushiInfoCardState extends State<_SushiInfoCard> {
+  bool _expandido = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => setState(() => _expandido = !_expandido),
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+        decoration: BoxDecoration(
+          color: _ArcC.panel,
+          border: Border.all(color: widget.acento.withOpacity(0.35))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // Header colapsable
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(children: [
+              Expanded(child: Text(widget.titulo,
+                style: TextStyle(
+                  fontFamily: 'PressStart2P',
+                  fontSize: 6,
+                  color: widget.acento,
+                  letterSpacing: 0.5,
+                  decoration: TextDecoration.none))),
+              Icon(_expandido ? Icons.expand_less : Icons.expand_more,
+                color: widget.acento, size: 18),
+            ])),
+          // Contenido expandible
+          if (_expandido)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              child: Text(widget.contenido,
+                style: const TextStyle(
+                  fontSize: 13, color: _ArcC.fg2,
+                  height: 1.6, decoration: TextDecoration.none))),
+        ])));
+  }
+}
+
 // ── Painter: scanlines overlay ────────────────────────────────────────────────
 class _ScanlinesPainter extends CustomPainter {
   @override
@@ -28498,201 +28469,6 @@ class _ScanlinesPainter extends CustomPainter {
   }
   @override bool shouldRepaint(_) => false;
 }
-
-// ── Painter: mapa arcade con pins ─────────────────────────────────────────────
-class _SushiMapaPainter extends CustomPainter {
-  final List<_SushiFighter> fighters;
-  _SushiMapaPainter(this.fighters);
-
-  // Posiciones normalizadas (0..1) para ~15 restaurantes en Medellín
-  static const _positions = [
-    (0.75, 0.74), // 0 El Poblado
-    (0.23, 0.46), // 1 Laureles
-    (0.33, 0.52), // 2 Estadio
-    (0.82, 0.88), // 3 Envigado
-    (0.67, 0.63), // 4 Poblado norte
-    (0.28, 0.60), // 5 Laureles sur
-    (0.57, 0.54), // 6 Centro
-    (0.21, 0.79), // 7 Belén
-    (0.63, 0.94), // 8 Sabaneta
-    (0.66, 0.24), // 9 Aranjuez
-    (0.14, 0.31), // 10 Robledo
-    (0.39, 0.80), // 11 Belén sur
-    (0.76, 0.46), // 12 Boston
-    (0.44, 0.37), // 13 Aranjuez sur
-    (0.54, 0.40), // 14 Centro norte
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Fondo
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height),
-      Paint()..color = const Color(0xFF0A0005));
-
-    // Grid
-    final gridPaint = Paint()
-      ..color = _ArcC.red.withOpacity(0.06)
-      ..strokeWidth = 0.5;
-    for (double x = 0; x < size.width; x += 20) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
-    }
-    for (double y = 0; y < size.height; y += 20) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
-    }
-
-    // Ruta circuito (línea punteada)
-    if (fighters.length >= 2) {
-      final routePaint = Paint()
-        ..color = _ArcC.red.withOpacity(0.18)
-        ..strokeWidth = 1.5
-        ..style = PaintingStyle.stroke;
-      final path = Path();
-      for (int i = 0; i < fighters.length && i < _positions.length; i++) {
-        final pos = _positions[i];
-        final x = pos.$1 * size.width;
-        final y = pos.$2 * size.height;
-        if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
-      }
-      canvas.drawPath(path, routePaint);
-    }
-
-    // Pins
-    for (int i = 0; i < fighters.length && i < _positions.length; i++) {
-      final f = fighters[i];
-      final pos = _positions[i];
-      final cx = pos.$1 * size.width;
-      final cy = pos.$2 * size.height;
-      final r = f.esLider ? 14.0 : 11.0;
-
-      // Halo líder
-      if (f.esLider) {
-        canvas.drawCircle(Offset(cx, cy), r + 5,
-          Paint()..color = _ArcC.gold.withOpacity(0.12));
-      }
-
-      // Fondo pin
-      canvas.drawCircle(Offset(cx, cy), r,
-        Paint()..color = const Color(0xFF1A000A));
-
-      // Borde
-      final borderColor = f.esLider
-          ? _ArcC.gold
-          : f.subiendo
-              ? _ArcC.cyan.withOpacity(0.7)
-              : i < 3
-                  ? _ArcC.silver
-                  : Colors.white.withOpacity((0.2 - i * 0.01).clamp(0.05, 0.2));
-      canvas.drawCircle(Offset(cx, cy), r,
-        Paint()
-          ..color = borderColor
-          ..strokeWidth = f.esLider ? 2.5 : 2
-          ..style = PaintingStyle.stroke);
-
-      // Texto rango
-      final tp = TextPainter(
-        text: TextSpan(
-          text: f.esLider ? '👑' : '${i + 1}',
-          style: TextStyle(
-            fontSize: f.esLider ? 10 : 8,
-            color: i == 0 ? _ArcC.gold : i < 3 ? _ArcC.silver : Colors.white.withOpacity(0.5),
-            fontFamily: 'Press Start 2P')),
-        textDirection: TextDirection.ltr);
-      tp.layout();
-      tp.paint(canvas, Offset(cx - tp.width / 2, cy - tp.height / 2));
-    }
-  }
-
-  @override bool shouldRepaint(_SushiMapaPainter old) =>
-      old.fighters.length != fighters.length;
-}
-
-// ── Painter: mapa con coordenadas REALES de los fighters ─────────────────────
-class _SushiMapaPainterReal extends CustomPainter {
-  final List<_SushiFighter> fighters;
-  final double minLat, maxLat, minLng, maxLng;
-
-  const _SushiMapaPainterReal({
-    required this.fighters,
-    required this.minLat, required this.maxLat,
-    required this.minLng, required this.maxLng,
-  });
-
-  Offset _toCanvas(double lat, double lng, Size size) {
-    final padH = size.width  * 0.12;
-    final padV = size.height * 0.12;
-    final w = size.width  - padH * 2;
-    final h = size.height - padV * 2;
-    final latRange = (maxLat - minLat).abs() < 0.001 ? 0.05 : (maxLat - minLat);
-    final lngRange = (maxLng - minLng).abs() < 0.001 ? 0.05 : (maxLng - minLng);
-    final x = padH + ((lng - minLng) / lngRange) * w;
-    final y = padV + ((maxLat - lat) / latRange) * h; // invertir Y (Norte arriba)
-    return Offset(x, y);
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Fondo
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height),
-      Paint()..color = const Color(0xFF0A0005));
-    // Grid
-    final gp = Paint()..color = _ArcC.red.withOpacity(0.07)..strokeWidth = 0.5;
-    for (double x = 0; x < size.width; x += 20) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gp);
-    }
-    for (double y = 0; y < size.height; y += 20) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gp);
-    }
-    // Ruta entre fighters
-    if (fighters.length >= 2) {
-      final routePaint = Paint()
-        ..color = _ArcC.red.withOpacity(0.22)
-        ..strokeWidth = 1.5
-        ..style = PaintingStyle.stroke;
-      final path = Path();
-      final first = _toCanvas(fighters[0].lat, fighters[0].lng, size);
-      path.moveTo(first.dx, first.dy);
-      for (int i = 1; i < fighters.length; i++) {
-        final pt = _toCanvas(fighters[i].lat, fighters[i].lng, size);
-        path.lineTo(pt.dx, pt.dy);
-      }
-      canvas.drawPath(path, routePaint);
-    }
-    // Pins de cada fighter
-    for (int i = 0; i < fighters.length; i++) {
-      final f = fighters[i];
-      final pt = _toCanvas(f.lat, f.lng, size);
-      final isLider = f.esLider || i == 0;
-      final pinColor = isLider ? _ArcC.gold : (f.subiendo ? _ArcC.cyan : _ArcC.red);
-      final r = isLider ? 7.0 : 5.0;
-      // Glow
-      canvas.drawCircle(pt, r + 4,
-        Paint()..color = pinColor.withOpacity(0.18));
-      // Círculo principal
-      canvas.drawCircle(pt, r,
-        Paint()..color = pinColor.withOpacity(0.9));
-      // Número
-      final tp = TextPainter(
-        text: TextSpan(text: '${i + 1}',
-          style: TextStyle(
-            fontSize: isLider ? 7.0 : 6.0,
-            color: Colors.black,
-            fontWeight: FontWeight.bold,
-            decoration: TextDecoration.none)),
-        textDirection: TextDirection.ltr,
-        textAlign: TextAlign.center);
-      tp.layout();
-      tp.paint(canvas, Offset(pt.dx - tp.width / 2, pt.dy - tp.height / 2));
-    }
-  }
-
-  @override bool shouldRepaint(_SushiMapaPainterReal old) =>
-      old.fighters.length != fighters.length;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  _SushiFighterDetalleScreen — pantalla de detalle de un rival (arcade)
-//  Abre desde ARENA o RANKING al tocar cualquier fighter
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _SushiFighterDetalleScreen extends StatefulWidget {
   final _SushiFighter fighter;
@@ -30441,6 +30217,11 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
   final PageController _carruselCtrl = PageController(viewportFraction: 0.72);
   int _carruselIdx = 0;
 
+  // ── Carrusel Rock: paradas con fotoFachada ──────────────────────────────
+  List<ParadaCircuito> _baresConFoto = [];
+  final PageController _baresCarruselCtrl = PageController(viewportFraction: 0.75);
+  int _baresCarruselIdx = 0;
+
   @override
   void initState() {
     super.initState();
@@ -30452,6 +30233,7 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
   @override
   void dispose() {
     _carruselCtrl.dispose();
+    _baresCarruselCtrl.dispose();
     super.dispose();
   }
 
@@ -30792,8 +30574,17 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
       ));
     }
 
+    // ── Carrusel Rock: paradas con fotoFachada ───────────────────────────────
+    final conFotoRock = widget.circuito.paradas
+        .where((p) => p.fotoFachada.isNotEmpty)
+        .toList();
+
     if (mounted) {
-      setState(() { _markers = markers; _cargando = false; });
+      setState(() {
+        _markers = markers;
+        _cargando = false;
+        _baresConFoto = conFotoRock;
+      });
       // El GoogleMap aparece por primera vez aquí (_cargando false → widget visible).
       // Dar tiempo al SDK para inicializarse y luego aplicar el estilo.
       Future.delayed(const Duration(milliseconds: 600), () {
@@ -30919,7 +30710,8 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
         Positioned(
           bottom: _paradaSeleccionada != null
               ? 190
-              : (c.esSushi && _fightersCarrusel.isNotEmpty ? 160 : 32),
+              : (c.esSushi && _fightersCarrusel.isNotEmpty ? 160
+                  : (c.tipo == 'musico' && _baresConFoto.isNotEmpty ? 160 : 32)),
           left: 16,
           child: GestureDetector(
             onTap: () async {
@@ -31090,6 +30882,128 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
               ],
             ),
           ),
+
+        // ── Carrusel de fachadas de bares Rock (parte inferior del mapa) ──────
+        if (c.tipo == 'musico' && _baresConFoto.isNotEmpty)
+          Positioned(
+            bottom: _paradaSeleccionada != null ? 180 : 24,
+            left: 0, right: 0,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(
+                height: 118,
+                child: PageView.builder(
+                  controller: _baresCarruselCtrl,
+                  itemCount: _baresConFoto.length,
+                  onPageChanged: (i) => setState(() => _baresCarruselIdx = i),
+                  itemBuilder: (ctx, i) {
+                    final bar = _baresConFoto[i];
+                    final visitado = widget.progreso[bar.id] ?? false;
+                    return GestureDetector(
+                      onTap: () {
+                        if (bar.lat != 0) {
+                          _mapaCtrl?.animateCamera(
+                            CameraUpdate.newLatLngZoom(LatLng(bar.lat, bar.lng), 15.5));
+                        }
+                        setState(() => _paradaSeleccionada = bar);
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        margin: EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: _baresCarruselIdx == i ? 0 : 8),
+                        decoration: BoxDecoration(
+                          color: RDSColor.card,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: _baresCarruselIdx == i
+                                ? acento.withOpacity(0.7)
+                                : RDSColor.surface,
+                            width: _baresCarruselIdx == i ? 1.5 : 1),
+                          boxShadow: [BoxShadow(
+                            color: Colors.black.withOpacity(0.4),
+                            blurRadius: 10, offset: const Offset(0, 4))]),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(15),
+                          child: Stack(children: [
+                            // Foto de fachada
+                            Positioned.fill(child: Image.network(
+                              bar.fotoFachada,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                color: RDSColor.surface,
+                                child: Center(child: Text(bar.emoji,
+                                  style: const TextStyle(fontSize: 36)))),
+                            )),
+                            // Gradiente + info inferior
+                            Positioned(
+                              bottom: 0, left: 0, right: 0,
+                              child: Container(
+                                padding: const EdgeInsets.fromLTRB(10, 20, 10, 8),
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Colors.transparent,
+                                      Colors.black.withOpacity(0.80)],
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter)),
+                                child: Row(children: [
+                                  Expanded(child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(bar.nombre,
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12, fontWeight: FontWeight.w800,
+                                          fontFamily: 'SpaceGrotesk'),
+                                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                                      if (bar.barrio.isNotEmpty)
+                                        Text(bar.barrio,
+                                          style: const TextStyle(
+                                            color: Colors.white60, fontSize: 10)),
+                                    ])),
+                                  if (visitado)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: acento.withOpacity(0.25),
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(color: acento.withOpacity(0.6))),
+                                      child: Text('✓',
+                                        style: TextStyle(
+                                          color: acento, fontSize: 11,
+                                          fontWeight: FontWeight.w900))),
+                                ]))),
+                            // Badge emoji top-right
+                            Positioned(
+                              top: 8, right: 8,
+                              child: Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withOpacity(0.55),
+                                  borderRadius: BorderRadius.circular(8)),
+                                child: Text(bar.emoji,
+                                  style: const TextStyle(fontSize: 16)))),
+                          ]))));
+                  }),
+              ),
+              const SizedBox(height: 6),
+              // Dots indicadores
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(_baresConFoto.length, (i) =>
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    width: _baresCarruselIdx == i ? 16 : 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: _baresCarruselIdx == i
+                          ? acento
+                          : Colors.white.withOpacity(0.3),
+                      borderRadius: BorderRadius.circular(3))))),
+            ])),
 
         // Tarjeta info parada seleccionada — toca para abrir detalle, X para cerrar
         if (_paradaSeleccionada != null)
@@ -31343,6 +31257,29 @@ Widget _PasBadgeChip(String label, IconData icon) => Container(
       fontWeight: FontWeight.w600)),
   ]));
 
+// Ícono circular compacto para la fila de redes sociales en PasaporteParadaScreen
+class _RedSocialIcono extends StatelessWidget {
+  final IconData icono;
+  final Color color;
+  final String tooltip;
+  final VoidCallback onTap;
+  const _RedSocialIcono({
+    required this.icono, required this.color,
+    required this.tooltip, required this.onTap});
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    child: Tooltip(
+      message: tooltip,
+      child: Container(
+        width: 38, height: 38,
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.12),
+          shape: BoxShape.circle,
+          border: Border.all(color: color.withOpacity(0.35))),
+        child: Icon(icono, size: 18, color: color))));
+}
+
 class _RedSocialBtn extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -31391,6 +31328,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
   bool _checkinHecho = false;
   bool _procesando = false;
   bool _dentroDelRadio = false;
+  String? _gpsErrorMsg; // mensaje de error GPS para Rock (null = sin intento)
   Position? _posActual;
   final _keywordCtrl = TextEditingController();
   String? _errorKeyword;
@@ -31496,6 +31434,97 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
     } catch (e) {
       debugPrint('Error registrando misión épica: $e');
     }
+  }
+
+  /// Widget de horario visual para Rock: ilumina el día actual con acento rojo.
+  /// Mismo comportamiento que _buildHorariosGrid del Sushi, con acento configurable.
+  Widget _buildHorarioRock(String horarioRaw, Color acento) {
+    final franjas = horarioRaw
+        .split(RegExp(r'[,;\n|]'))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+
+    final diasSemana = ['', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+    final hoy = diasSemana[DateTime.now().weekday];
+
+    bool esHoyFn(String franja) {
+      final f = franja.toLowerCase();
+      return f.contains(hoy) ||
+          (hoy == 'sáb' && (f.contains('sab') || f.contains('sáb'))) ||
+          (hoy == 'mié' && (f.contains('mie') || f.contains('mié')));
+    }
+
+    if (franjas.length == 1) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: acento.withOpacity(0.07),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: acento.withOpacity(0.3))),
+        child: Row(children: [
+          Icon(Icons.access_time_rounded, color: acento, size: 20),
+          const SizedBox(width: 10),
+          Expanded(child: Text(franjas.first,
+            style: TextStyle(fontSize: 14, color: RDSColor.textPrimary,
+              fontWeight: FontWeight.w600))),
+        ]));
+    }
+
+    return Column(children: franjas.asMap().entries.map((entry) {
+      final i = entry.key;
+      final franja = entry.value;
+      final esHoy = esHoyFn(franja);
+
+      String diasParte = '';
+      String horaParte = franja;
+      final sepIdx = franja.indexOf(RegExp(r'\d'));
+      if (sepIdx > 1) {
+        diasParte = franja.substring(0, sepIdx).trim().replaceAll(RegExp(r'[-–:]+$'), '').trim();
+        horaParte = franja.substring(sepIdx).trim();
+      }
+
+      return Container(
+        margin: EdgeInsets.only(bottom: i < franjas.length - 1 ? 5 : 0),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: esHoy ? acento.withOpacity(0.12) : acento.withOpacity(0.04),
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(
+            color: esHoy ? acento.withOpacity(0.7) : acento.withOpacity(0.18),
+            width: esHoy ? 1.5 : 1.0)),
+        child: Row(children: [
+          Icon(
+            esHoy ? Icons.today_rounded : Icons.access_time_outlined,
+            color: esHoy ? acento : RDSColor.textMuted,
+            size: 17),
+          const SizedBox(width: 10),
+          Expanded(child: diasParte.isNotEmpty
+            ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(diasParte.toUpperCase(),
+                  style: TextStyle(fontSize: 10, color: RDSColor.textMuted,
+                    fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+                const SizedBox(height: 2),
+                Text(horaParte,
+                  style: TextStyle(fontSize: 13,
+                    color: esHoy ? acento : RDSColor.textPrimary,
+                    fontWeight: esHoy ? FontWeight.w700 : FontWeight.w500)),
+              ])
+            : Text(franja,
+                style: TextStyle(fontSize: 13,
+                  color: esHoy ? acento : RDSColor.textPrimary,
+                  fontWeight: esHoy ? FontWeight.w700 : FontWeight.w500))),
+          if (esHoy)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: acento, borderRadius: BorderRadius.circular(3)),
+              child: const Text('HOY',
+                style: TextStyle(fontSize: 9, color: Colors.white,
+                  fontWeight: FontWeight.w900))),
+        ]));
+    }).toList());
   }
 
   /// Convierte el texto de horario a un formato legible para mostrar en pantalla.
@@ -31684,26 +31713,50 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
     return true; // formato no reconocido → no bloquear
   }
 
-  /// Carga la keyword semanal de este bar específico desde Firestore.
-  /// Doc: configuracion/keywords_semana/{circuitoId}
-  /// Campo: keywords (Map<String, String>) — clave: paradaId · valor: keyword
-  /// Rutero actualiza ese doc cada lunes con las keywords de todos los bares.
-  /// Si el doc no existe o falla, _keywordSemana queda null y se usa el
-  /// keywordHash estático del seed como fallback.
+  /// Carga la keyword activa de este bar/parada desde Firestore.
+  ///
+  /// Rock (tipo == 'musico'):
+  ///   Lee `palabraActual` del doc de la parada — mismo campo que usa el Sushi.
+  ///   El bartender la genera desde el engrane ⚙ (admin screen).
+  ///   Al generar una nueva, la anterior queda inválida automáticamente.
+  ///   Doc: circuitos_festivales/{circuitoId}/paradas/{paradaId}
+  ///
+  /// Otros circuitos:
+  ///   Lee el map `keywords` del doc semanal.
+  ///   Doc: configuracion/keywords_semana/{circuitoId}/actual
+  ///
+  /// Si Firestore falla, _keywordSemana queda null → fallback al keywordHash del seed.
   Future<void> _cargarKeywordSemana() async {
     try {
-      final doc = await FirebaseFirestore.instance
-          .collection('configuracion')
-          .doc('keywords_semana')
-          .collection(widget.circuito.id)
-          .doc('actual')
-          .get();
-      if (doc.exists) {
-        final keywords = doc.data()?['keywords'] as Map<String, dynamic>?;
-        if (keywords != null) {
-          final kw = keywords[widget.parada.id]?.toString();
+      if (widget.circuito.tipo == 'musico') {
+        // Rock: misma fuente que el Sushi — palabraActual por parada
+        final doc = await FirebaseFirestore.instance
+            .collection('circuitos_festivales')
+            .doc(widget.circuito.id)
+            .collection('paradas')
+            .doc(widget.parada.id)
+            .get();
+        if (doc.exists) {
+          final kw = (doc.data()?['palabraActual'] as String?)?.trim().toUpperCase();
           if (kw != null && kw.isNotEmpty && mounted) {
-            setState(() => _keywordSemana = kw.trim().toLowerCase());
+            setState(() => _keywordSemana = kw.toLowerCase());
+          }
+        }
+      } else {
+        // Otros circuitos: map semanal
+        final doc = await FirebaseFirestore.instance
+            .collection('configuracion')
+            .doc('keywords_semana')
+            .collection(widget.circuito.id)
+            .doc('actual')
+            .get();
+        if (doc.exists) {
+          final keywords = doc.data()?['keywords'] as Map<String, dynamic>?;
+          if (keywords != null) {
+            final kw = keywords[widget.parada.id]?.toString();
+            if (kw != null && kw.isNotEmpty && mounted) {
+              setState(() => _keywordSemana = kw.trim().toLowerCase());
+            }
           }
         }
       }
@@ -31750,25 +31803,64 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
   }
 
   Future<void> _verificarGPS() async {
+    final esRock = widget.circuito.tipo == 'musico';
+    if (esRock) setState(() => _procesando = true);
     try {
       bool servicioActivo = await Geolocator.isLocationServiceEnabled();
-      if (!servicioActivo) return;
+      if (!servicioActivo) {
+        if (mounted) setState(() {
+          _procesando = false;
+          if (esRock) _gpsErrorMsg = t(
+            '📍 GPS desactivado · Activa la ubicación en Ajustes',
+            '📍 GPS disabled · Enable location in Settings');
+        });
+        return;
+      }
       LocationPermission perm = await Geolocator.checkPermission();
       if (perm == LocationPermission.denied) {
         perm = await Geolocator.requestPermission();
       }
       if (perm == LocationPermission.denied ||
-          perm == LocationPermission.deniedForever) return;
+          perm == LocationPermission.deniedForever) {
+        if (mounted) setState(() {
+          _procesando = false;
+          if (esRock) _gpsErrorMsg = t(
+            '🔒 Permiso de ubicación denegado · Revisa los ajustes de la app',
+            '🔒 Location permission denied · Check app settings');
+        });
+        return;
+      }
       final pos = await Geolocator.getCurrentPosition(
           desiredAccuracy: LocationAccuracy.high);
       final dist = Geolocator.distanceBetween(
           pos.latitude, pos.longitude,
           widget.parada.lat, widget.parada.lng);
+      final dentro = kModoDemo || dist <= widget.parada.radioMetros;
       if (mounted) setState(() {
         _posActual = pos;
-        _dentroDelRadio = kModoDemo || dist <= widget.parada.radioMetros;
+        _procesando = false;
+        _dentroDelRadio = dentro;
+        if (esRock) {
+          if (dentro) {
+            _gpsErrorMsg = null; // limpia error al confirmar
+          } else {
+            final distTxt = dist >= 1000
+                ? '${(dist / 1000).toStringAsFixed(1)} km'
+                : '${dist.toStringAsFixed(0)} m';
+            _gpsErrorMsg = t(
+              '📡 Estás a $distTxt del bar · Acércate más',
+              '📡 You are $distTxt away · Get closer');
+          }
+        }
       });
-    } catch (_) {}
+    } catch (e) {
+      if (mounted) setState(() {
+        _procesando = false;
+        if (esRock) _gpsErrorMsg = t(
+          '⚠️ Error al obtener ubicación · Intenta de nuevo',
+          '⚠️ Location error · Try again');
+      });
+    }
   }
 
   Future<void> _checkInGPS() async {
@@ -31853,17 +31945,20 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
     if (uid.isEmpty) return;
 
     // ── Validación de keyword ─────────────────────────────────────────────────
-    // 1. Prioridad: keyword semanal de ESTE BAR desde Firestore (única por bar)
-    //    Doc: configuracion/keywords_semana/{circuitoId}/actual
-    //    Map: keywords[paradaId] — se actualiza cada lunes para todos los bares
-    // 2. Fallback: keywordHash estático del seed (evita bloquear si Firestore falla)
+    // Mismo sistema que el Sushi: palabraActual en Firestore por parada.
+    // Rock y otros circuitos usan el mismo mecanismo:
+    // 1. Prioridad: _keywordSemana cargada desde Firestore al abrir la pantalla
+    //    (para Rock lee palabraActual del doc de la parada, igual que el Sushi)
+    // 2. Fallback: keywordHash estático del seed si Firestore no responde
     final keywordDinamica = _keywordSemana;
     final keywordFallback = widget.parada.keywordHash?.toLowerCase();
     final esValida = (keywordDinamica != null && keyword == keywordDinamica)
         || (keywordDinamica == null && keywordFallback != null && keyword == keywordFallback);
 
     if (!esValida) {
-      setState(() => _errorKeyword = 'Palabra clave incorrecta. Consumí en el bar y pedísela al bartender.');
+      setState(() => _errorKeyword = widget.circuito.tipo == 'musico'
+          ? t('Código incorrecto · Pídeselo al bartender después de consumir', 'Wrong code · Ask the bartender after your purchase')
+          : 'Palabra clave incorrecta. Consumí en el bar y pedísela al bartender.');
       return;
     }
     // ─────────────────────────────────────────────────────────────────────────
@@ -32283,7 +32378,21 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
             fontFamily: c.tipo == 'musico' ? 'SpaceGrotesk' : null)),
         centerTitle: true,
         actions: [
-          if (esAdmin)
+          // ── Engrane admin Rock: generar clave secreta del bar ─────────────
+          if (esAdmin && c.tipo == 'musico')
+            IconButton(
+              icon: const Text('⚙', style: TextStyle(fontSize: 18)),
+              tooltip: t('Generar clave del bar', 'Generate bar code'),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => _SushiAdminParadaScreen(
+                  paradaId: p.id,
+                  restauranteNombre: p.nombre,
+                  circuitoId: c.id,
+                ))).then((_) => _cargarKeywordSemana()), // recarga la clave al volver
+            ),
+          // ── Engrane admin otros circuitos: gestionar evento ───────────────
+          if (esAdmin && c.tipo != 'musico')
             IconButton(
               icon: Icon(
                 p.eventoActivo
@@ -32339,8 +32448,17 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
               color: RDSColor.card, borderRadius: BorderRadius.circular(14)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (p.horario.isNotEmpty) ...[
-                _InfoFila(icon: Icons.access_time_rounded, label: t('Horario', 'Hours'),
-                  valor: _formatearHorario(p.horario)),
+                // ── Horario visual: ilumina el día actual (estilo Rock) ──
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(children: [
+                    Icon(Icons.access_time_rounded, color: acento, size: 16),
+                    const SizedBox(width: 8),
+                    Text(t('Horario', 'Hours'), style: TextStyle(
+                      color: acento, fontSize: 11, fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5)),
+                  ])),
+                _buildHorarioRock(p.horario, acento),
                 const SizedBox(height: 10),
               ],
               if (p.entradaBase.isNotEmpty) ...[
@@ -32382,98 +32500,77 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                   ]))),
             ])),
 
-          // ── REDES SOCIALES — estilo Rutero ──────────────────────────────────
+          // ── REDES SOCIALES — fila de íconos compacta ────────────────────────
           if (p.instagram.isNotEmpty || p.tiktok.isNotEmpty || p.whatsappBar.isNotEmpty || p.sitioWeb.isNotEmpty) ...[
             const SizedBox(height: 4),
             Container(
               margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
                 color: RDSColor.card,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: acento.withOpacity(0.18))),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                // Header — Rock: acento dorado y ícono
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-                  child: Row(children: [
-                    Container(
-                      width: 3, height: 14,
-                      decoration: BoxDecoration(
-                        color: acento, borderRadius: BorderRadius.circular(2))),
-                    const SizedBox(width: 8),
-                    if (c.tipo == 'musico') ...[
-                      Icon(Icons.alternate_email_rounded,
-                        size: 12, color: acento.withOpacity(0.7)),
-                      const SizedBox(width: 5),
-                    ],
-                    Text(t('REDES Y CONTACTO', 'SOCIAL & CONTACT'),
-                      style: TextStyle(
-                        color: c.tipo == 'musico' ? acento : RDSColor.textPrimary,
-                        fontSize: 10, fontWeight: FontWeight.w900,
-                        letterSpacing: 1.5, fontFamily: 'SpaceGrotesk')),
-                  ])),
-                const Divider(height: 1, color: Color(0xFF1E1E1E)),
-                // Botones
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Wrap(spacing: 8, runSpacing: 8, children: [
-                    if (p.instagram.isNotEmpty)
-                      _RedSocialBtn(
-                        icon: Icons.photo_camera_outlined,
-                        label: p.instagram.startsWith('@')
-                            ? p.instagram : '@${p.instagram}',
-                        colorBg: const Color(0xFFE1306C).withOpacity(0.12),
-                        colorBorder: const Color(0xFFE1306C).withOpacity(0.5),
-                        colorText: const Color(0xFFE1306C),
-                        onTap: () async {
-                          final handle = p.instagram.startsWith('@')
-                              ? p.instagram.substring(1) : p.instagram;
-                          final uri = Uri.parse('https://www.instagram.com/$handle');
-                          if (await canLaunchUrl(uri)) launchUrl(uri, mode: LaunchMode.inAppWebView);
-                        }),
-                    if (p.tiktok.isNotEmpty)
-                      _RedSocialBtn(
-                        icon: Icons.music_note_outlined,
-                        label: p.tiktok.startsWith('@')
-                            ? p.tiktok : '@${p.tiktok}',
-                        colorBg: RDSColor.surface,
-                        colorBorder: RDSColor.borderSubtle,
-                        colorText: RDSColor.textPrimary,
-                        onTap: () async {
-                          final handle = p.tiktok.startsWith('@')
-                              ? p.tiktok.substring(1) : p.tiktok;
-                          final uri = Uri.parse('https://www.tiktok.com/@$handle');
-                          if (await canLaunchUrl(uri)) launchUrl(uri, mode: LaunchMode.inAppWebView);
-                        }),
-                    if (p.whatsappBar.isNotEmpty)
-                      _RedSocialBtn(
-                        icon: Icons.chat_bubble_outline_rounded,
-                        label: 'WhatsApp',
-                        colorBg: const Color(0xFF25D366).withOpacity(0.12),
-                        colorBorder: const Color(0xFF25D366).withOpacity(0.5),
-                        colorText: const Color(0xFF25D366),
-                        onTap: () async {
-                          final num = p.whatsappBar.replaceAll(RegExp(r'[^0-9]'), '');
-                          final msg = Uri.encodeComponent(t(
-                            'Hola 👋 vengo de Rutero MDE y me gustaría más info sobre ${p.nombre}.',
-                            'Hi 👋 I\'m coming from Rutero MDE and I\'d like more info about ${p.nombre}.'));
-                          final uri = Uri.parse('https://wa.me/57$num?text=$msg');
-                          // WhatsApp requiere app externa — no funciona en WebView
-                          if (await canLaunchUrl(uri)) launchUrl(uri, mode: LaunchMode.externalApplication);
-                        }),
-                    if (p.sitioWeb.isNotEmpty)
-                      _RedSocialBtn(
-                        icon: Icons.language_rounded,
-                        label: t('Sitio web', 'Website'),
-                        colorBg: acento.withOpacity(0.1),
-                        colorBorder: acento.withOpacity(0.4),
-                        colorText: acento,
-                        onTap: () async {
-                          final uri = Uri.parse(p.sitioWeb.startsWith('http')
-                              ? p.sitioWeb : 'https://${p.sitioWeb}');
-                          if (await canLaunchUrl(uri)) launchUrl(uri, mode: LaunchMode.inAppWebView);
-                        }),
-                  ])),
+              child: Row(children: [
+                // Label izquierdo
+                Icon(Icons.link_rounded, size: 14, color: acento.withOpacity(0.6)),
+                const SizedBox(width: 8),
+                Text(t('Síguenos', 'Follow us'), style: TextStyle(
+                  color: RDSColor.textMuted,
+                  fontSize: 11, fontWeight: FontWeight.w600)),
+                const SizedBox(width: 12),
+                const Spacer(),
+                // Íconos circulares de redes
+                if (p.instagram.isNotEmpty)
+                  _RedSocialIcono(
+                    icono: Icons.photo_camera_rounded,
+                    color: const Color(0xFFE1306C),
+                    tooltip: p.instagram.startsWith('@') ? p.instagram : '@${p.instagram}',
+                    onTap: () async {
+                      final handle = p.instagram.startsWith('@')
+                          ? p.instagram.substring(1) : p.instagram;
+                      final uri = Uri.parse('https://www.instagram.com/$handle');
+                      if (await canLaunchUrl(uri)) launchUrl(uri, mode: LaunchMode.externalApplication);
+                    }),
+                if (p.tiktok.isNotEmpty) ...[
+                  const SizedBox(width: 10),
+                  _RedSocialIcono(
+                    icono: Icons.music_note_rounded,
+                    color: Colors.white,
+                    tooltip: p.tiktok.startsWith('@') ? p.tiktok : '@${p.tiktok}',
+                    onTap: () async {
+                      final handle = p.tiktok.startsWith('@')
+                          ? p.tiktok.substring(1) : p.tiktok;
+                      final uri = Uri.parse('https://www.tiktok.com/@$handle');
+                      if (await canLaunchUrl(uri)) launchUrl(uri, mode: LaunchMode.externalApplication);
+                    }),
+                ],
+                if (p.whatsappBar.isNotEmpty) ...[
+                  const SizedBox(width: 10),
+                  _RedSocialIcono(
+                    icono: Icons.chat_rounded,
+                    color: const Color(0xFF25D366),
+                    tooltip: 'WhatsApp',
+                    onTap: () async {
+                      final num = p.whatsappBar.replaceAll(RegExp(r'[^0-9]'), '');
+                      final msg = Uri.encodeComponent(t(
+                        'Hola 👋 vengo de Rutero MDE y me gustaría más info sobre ${p.nombre}.',
+                        'Hi 👋 I\'m coming from Rutero MDE and I\'d like more info about ${p.nombre}.'));
+                      final uri = Uri.parse('https://wa.me/57$num?text=$msg');
+                      if (await canLaunchUrl(uri)) launchUrl(uri, mode: LaunchMode.externalApplication);
+                    }),
+                ],
+                if (p.sitioWeb.isNotEmpty) ...[
+                  const SizedBox(width: 10),
+                  _RedSocialIcono(
+                    icono: Icons.language_rounded,
+                    color: acento,
+                    tooltip: t('Sitio web', 'Website'),
+                    onTap: () async {
+                      final uri = Uri.parse(p.sitioWeb.startsWith('http')
+                          ? p.sitioWeb : 'https://${p.sitioWeb}');
+                      if (await canLaunchUrl(uri)) launchUrl(uri, mode: LaunchMode.inAppWebView);
+                    }),
+                ],
               ])),
           ],
 
@@ -32611,51 +32708,150 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
               ])),
           ],
 
-          // ── INDICADOR GPS (toca para actualizar) ────────────────────────────
-          GestureDetector(
-            onTap: _verificarGPS,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              margin: const EdgeInsets.only(bottom: 16),
-              decoration: BoxDecoration(
-                color: _dentroDelRadio
-                    ? RDSColor.green.withOpacity(0.1) : RDSColor.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
+          // ── INDICADOR GPS ────────────────────────────────────────────────────
+          // Rock: botón bloqueante con estética Rock cuando no hay GPS
+          // Museos/otros: chip informativo clásico
+          if (c.tipo == 'musico' && !_checkinHecho) ...[
+            if (!_dentroDelRadio) ...[
+              // ── Botón grande ESTOY EN EL BAR ──────────────────────────────
+              GestureDetector(
+                onTap: _procesando ? null : _verificarGPS,
+                child: Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1A0505),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: acento, width: 2)),
+                  child: _procesando
+                    ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        SizedBox(width: 16, height: 16,
+                          child: CircularProgressIndicator(color: acento, strokeWidth: 2)),
+                        const SizedBox(width: 10),
+                        Text(t('VERIFICANDO UBICACIÓN...', 'CHECKING LOCATION...'),
+                          style: TextStyle(color: acento, fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            fontFamily: 'SpaceGrotesk')),
+                      ])
+                    : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        const Text('🎸', style: TextStyle(fontSize: 20)),
+                        const SizedBox(width: 10),
+                        Text(t('ESTOY EN EL BAR', 'I\'M AT THE BAR'),
+                          style: TextStyle(color: acento, fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            fontFamily: 'SpaceGrotesk',
+                            letterSpacing: 1)),
+                      ]))),
+              // Mensaje de error GPS si hubo intento fallido
+              if (_gpsErrorMsg != null) ...[
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.red.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.red.withOpacity(0.4))),
+                  child: Text(_gpsErrorMsg!,
+                    style: const TextStyle(color: Colors.redAccent,
+                      fontSize: 12, fontWeight: FontWeight.w600),
+                    textAlign: TextAlign.center)),
+              ],
+              // Pasos siguientes bloqueados visualmente
+              Opacity(
+                opacity: 0.25,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Container(
+                    width: double.infinity, height: 50,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    decoration: BoxDecoration(
+                      color: RDSColor.surface,
+                      borderRadius: BorderRadius.circular(10)),
+                    child: Center(child: Text(
+                      p.modoValidacion == ModoValidacion.gpsKeyword
+                        ? t('🔑 PALABRA CLAVE DEL BARTENDER', '🔑 BARTENDER KEYWORD')
+                        : p.modoValidacion == ModoValidacion.gpsQr
+                          ? t('📷 ESCANEAR QR DEL BAR', '📷 SCAN BAR QR')
+                          : t('✅ VALIDAR VISITA', '✅ VALIDATE VISIT'),
+                      style: TextStyle(color: RDSColor.textMuted, fontSize: 12,
+                        fontWeight: FontWeight.w700, fontFamily: 'SpaceGrotesk')))),
+                  if (p.misionEpica.isNotEmpty)
+                    Container(
+                      width: double.infinity, height: 50,
+                      decoration: BoxDecoration(
+                        color: RDSColor.surface,
+                        borderRadius: BorderRadius.circular(10)),
+                      child: Center(child: Text(
+                        t('🎯 MISIÓN ÉPICA', '🎯 EPIC MISSION'),
+                        style: TextStyle(color: RDSColor.textMuted, fontSize: 12,
+                          fontWeight: FontWeight.w700, fontFamily: 'SpaceGrotesk')))),
+                ])),
+            ] else ...[
+              // ── GPS confirmado — badge verde Rock ─────────────────────────
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: RDSColor.green.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: RDSColor.green, width: 1.5)),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  const Icon(Icons.gps_fixed_rounded, color: RDSColor.green, size: 16),
+                  const SizedBox(width: 8),
+                  Text(t('✅ UBICACIÓN CONFIRMADA · ¡A ROCKEAR!', '✅ LOCATION CONFIRMED · ROCK ON!'),
+                    style: const TextStyle(color: RDSColor.green, fontSize: 12,
+                      fontWeight: FontWeight.w800, fontFamily: 'SpaceGrotesk')),
+                ])),
+            ],
+          ] else if (c.tipo != 'musico') ...[
+            // ── Chip informativo clásico para Museos y otros ─────────────────
+            GestureDetector(
+              onTap: _verificarGPS,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
                   color: _dentroDelRadio
-                      ? RDSColor.green.withOpacity(0.4)
-                      : RDSColor.textMuted.withOpacity(0.2))),
-              child: Row(children: [
-                Icon(
-                  _dentroDelRadio
-                      ? Icons.location_on_rounded
-                      : Icons.location_searching_rounded,
-                  color: _dentroDelRadio ? RDSColor.green : RDSColor.textMuted,
-                  size: 20),
-                const SizedBox(width: 10),
-                Expanded(child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _dentroDelRadio
-                          ? t('📍 Estás en el lugar', '📍 You\'re here')
-                          : t('Debes estar aquí para validar', 'You must be here to check in'),
-                      style: TextStyle(
-                        color: _dentroDelRadio ? RDSColor.green : RDSColor.textPrimary,
-                        fontSize: 13, fontWeight: FontWeight.w700)),
-                    Text(
-                      _dentroDelRadio
-                          ? t('Check-in disponible — ¡validá tu visita!', 'Check-in available — confirm your visit!')
-                          : t('Radio: ${p.radioMetros}m · Toca para actualizar', 'Radius: ${p.radioMetros}m · Tap to refresh'),
-                      style: TextStyle(
-                        color: _dentroDelRadio
-                            ? RDSColor.green.withOpacity(0.7)
-                            : RDSColor.textMuted,
-                        fontSize: 11)),
-                  ])),
-                if (!_dentroDelRadio)
-                  Icon(Icons.refresh_rounded, color: RDSColor.textMuted, size: 18),
-              ]))),
+                      ? RDSColor.green.withOpacity(0.1) : RDSColor.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: _dentroDelRadio
+                        ? RDSColor.green.withOpacity(0.4)
+                        : RDSColor.textMuted.withOpacity(0.2))),
+                child: Row(children: [
+                  Icon(
+                    _dentroDelRadio
+                        ? Icons.location_on_rounded
+                        : Icons.location_searching_rounded,
+                    color: _dentroDelRadio ? RDSColor.green : RDSColor.textMuted,
+                    size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _dentroDelRadio
+                            ? t('📍 Estás en el lugar', '📍 You\'re here')
+                            : t('Debes estar aquí para validar', 'You must be here to check in'),
+                        style: TextStyle(
+                          color: _dentroDelRadio ? RDSColor.green : RDSColor.textPrimary,
+                          fontSize: 13, fontWeight: FontWeight.w700)),
+                      Text(
+                        _dentroDelRadio
+                            ? t('Check-in disponible — ¡validá tu visita!', 'Check-in available — confirm your visit!')
+                            : t('Radio: ${p.radioMetros}m · Toca para actualizar', 'Radius: ${p.radioMetros}m · Tap to refresh'),
+                        style: TextStyle(
+                          color: _dentroDelRadio
+                              ? RDSColor.green.withOpacity(0.7)
+                              : RDSColor.textMuted,
+                          fontSize: 11)),
+                    ])),
+                  if (!_dentroDelRadio)
+                    Icon(Icons.refresh_rounded, color: RDSColor.textMuted, size: 18),
+                ]))),
+          ],
 
           // ── ADVERTENCIA HORARIO (bar cerrado) ───────────────────────────────
           if (!_checkinHecho && widget.parada.horario.isNotEmpty
@@ -32886,7 +33082,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                 textCapitalization: TextCapitalization.none,
                 decoration: InputDecoration(
                   hintText: c.tipo == 'musico'
-                      ? t('Palabra clave del bartender...', 'Bartender keyword...')
+                      ? t('Código del bartender...', 'Bartender code...')
                       : 'Código de visita...',
                   hintStyle: RDSType.bodyMd,
                   filled: true, fillColor: RDSColor.surface,
@@ -33422,6 +33618,488 @@ String _labelBeneficio(String b) {
   }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+//  _Top3RockerosPreview
+//  Card que muestra el top 3 exploradores del Circuito Rock como preview.
+//  Al pulsar navega al ranking completo.
+// ─────────────────────────────────────────────────────────────────────────────
+class _Top3RockerosPreview extends StatefulWidget {
+  final CircuitoFestival circuito;
+  final List<_NivelPasaporte> nivelesRock;
+  const _Top3RockerosPreview({required this.circuito, required this.nivelesRock});
+  @override
+  State<_Top3RockerosPreview> createState() => _Top3RockerosPreviewState();
+}
+
+class _Top3RockerosPreviewState extends State<_Top3RockerosPreview> {
+  List<Map<String, dynamic>> _top3 = [];
+  bool _cargando = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _cargar();
+  }
+
+  Future<void> _cargar() async {
+    try {
+      final ranking = await PasaportesService.rankingCircuito(widget.circuito.id);
+      if (!mounted) return;
+      setState(() {
+        _top3 = ranking.take(3).toList();
+        _cargando = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() { _top3 = []; _cargando = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Color acento = widget.circuito.colorGradienteA;
+    if (_cargando) return const SizedBox.shrink();
+    if (_top3.isEmpty) return const SizedBox.shrink();
+
+    return GestureDetector(
+      onTap: () => RuteroNav.push(context, _RankingPasaporteScreen(circuito: widget.circuito)),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: RDSColor.card,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: acento.withOpacity(0.25))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // Cabecera
+          Row(children: [
+            Text('🏆', style: const TextStyle(fontSize: 15)),
+            const SizedBox(width: 6),
+            Text('Top Rockeros', style: TextStyle(
+              color: acento, fontSize: 11,
+              fontWeight: FontWeight.w800, letterSpacing: 0.5,
+              fontFamily: 'SpaceGrotesk')),
+            const Spacer(),
+            Text('Ver todo', style: TextStyle(
+              color: acento.withOpacity(0.7), fontSize: 10,
+              fontWeight: FontWeight.w600)),
+            const SizedBox(width: 2),
+            Icon(Icons.chevron_right_rounded, color: acento.withOpacity(0.7), size: 14),
+          ]),
+          const SizedBox(height: 10),
+          // Filas top 3
+          ..._top3.asMap().entries.map((e) {
+            final i = e.key;
+            final entry = e.value;
+            final pos = i + 1;
+            final String medalla = pos == 1 ? '🥇' : pos == 2 ? '🥈' : '🥉';
+            final String nombre = entry['nombre'] ?? 'Rutero';
+            final int pts = entry['puntosTotal'] ?? 0;
+            final String foto = entry['foto'] ?? '';
+            final int bars = pts ~/ 30;
+            final nivel = _NivelPasaporte.actualConLista(bars,
+                esRock: true, totalSitios: widget.circuito.paradasTotal,
+                listaRock: widget.nivelesRock);
+
+            return Padding(
+              padding: EdgeInsets.only(bottom: i < 2 ? 8 : 0),
+              child: Row(children: [
+                Text(medalla, style: const TextStyle(fontSize: 18)),
+                const SizedBox(width: 8),
+                CircleAvatar(
+                  radius: 15,
+                  backgroundColor: RDSColor.surface,
+                  backgroundImage: foto.isNotEmpty ? NetworkImage(foto) : null,
+                  child: foto.isEmpty
+                      ? Text(nombre.isNotEmpty ? nombre[0].toUpperCase() : 'R',
+                          style: TextStyle(color: acento, fontSize: 11,
+                            fontWeight: FontWeight.w900))
+                      : null),
+                const SizedBox(width: 8),
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(nombre, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: RDSColor.textPrimary,
+                      fontSize: 12, fontWeight: FontWeight.w700,
+                      fontFamily: 'SpaceGrotesk')),
+                  if (nivel != null)
+                    Text('${nivel.emoji} ${nivel.nombre} · $bars bars',
+                      style: const TextStyle(color: RDSColor.textMuted, fontSize: 10)),
+                ])),
+                Text('$pts',
+                  style: TextStyle(color: acento, fontSize: 15,
+                    fontWeight: FontWeight.w900, fontFamily: 'SpaceGrotesk')),
+                const SizedBox(width: 2),
+                const Text('pts', style: TextStyle(color: RDSColor.textMuted, fontSize: 9)),
+              ]));
+          }),
+        ])));
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+//  _CardInfoCircuito
+//  Card visual para "Sobre este circuito" y "Cómo participar" en pasaporte Rock.
+//  modoInstrucciones=true  → parsea el texto como pasos numerados
+//  modoInstrucciones=false → texto de contexto con diseño enriquecido
+// ─────────────────────────────────────────────────────────────────────────────
+class _CardInfoCircuito extends StatelessWidget {
+  final Color acento;
+  final String titulo;
+  final IconData icono;
+  final String contenido;
+  final bool expandido;
+  final VoidCallback onTap;
+  final bool esRock;
+  final bool modoInstrucciones;
+
+  const _CardInfoCircuito({
+    required this.acento,
+    required this.titulo,
+    required this.icono,
+    required this.contenido,
+    required this.expandido,
+    required this.onTap,
+    this.esRock = false,
+    this.modoInstrucciones = false,
+  });
+
+  // Parsea texto en pasos: líneas que empiezan con "1." "2." o emoji al inicio
+  List<String> _parsearPasos(String texto) {
+    return texto.split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+  }
+
+  // Detecta si una línea es un paso numerado (empieza con dígito + punto/paréntesis)
+  bool _esPasoNumerado(String linea) =>
+      RegExp(r'^\d+[\.\)]').hasMatch(linea);
+
+  @override
+  Widget build(BuildContext context) {
+    final pasos = _parsearPasos(contenido);
+    final colorBg = esRock
+        ? const Color(0xFF0F1210)
+        : RDSColor.card;
+    final colorBorde = acento.withOpacity(expandido ? 0.35 : 0.15);
+
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        decoration: BoxDecoration(
+          color: colorBg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: colorBorde, width: 1.2),
+          boxShadow: expandido ? [BoxShadow(
+            color: acento.withOpacity(0.06),
+            blurRadius: 14, offset: const Offset(0, 3))] : null,
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // ── Header siempre visible ──────────────────────────────────────
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+            child: Row(children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: acento.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(10)),
+                child: Icon(icono, size: 16, color: acento)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(titulo, style: TextStyle(
+                  color: Colors.white.withOpacity(0.92),
+                  fontSize: 13, fontWeight: FontWeight.w700,
+                  fontFamily: 'SpaceGrotesk'))),
+              AnimatedRotation(
+                turns: expandido ? 0.5 : 0,
+                duration: const Duration(milliseconds: 220),
+                child: Icon(Icons.keyboard_arrow_down_rounded,
+                  size: 20, color: acento.withOpacity(0.7))),
+            ])),
+          // ── Contenido expandible ────────────────────────────────────────
+          AnimatedCrossFade(
+            duration: const Duration(milliseconds: 220),
+            crossFadeState: expandido
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            firstChild: const SizedBox.shrink(),
+            secondChild: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Divider(height: 1, color: acento.withOpacity(0.12)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                  child: modoInstrucciones
+                      ? _buildPasos(pasos)
+                      : _buildContexto(pasos)),
+              ])),
+        ])));
+  }
+
+  // ── Modo instrucciones: pasos numerados con íconos ──────────────────────
+  Widget _buildPasos(List<String> pasos) {
+    final iconosPasos = [
+      Icons.looks_one_rounded, Icons.looks_two_rounded,
+      Icons.looks_3_rounded, Icons.looks_4_rounded,
+      Icons.looks_5_rounded, Icons.looks_6_rounded,
+    ];
+    int contador = 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: pasos.asMap().entries.map((e) {
+        final idx = e.key;
+        final linea = e.value;
+        final esNumerado = _esPasoNumerado(linea);
+        // Limpiar el número del inicio si existe
+        final textoLimpio = esNumerado
+            ? linea.replaceFirst(RegExp(r'^\d+[\.\)]\s*'), '')
+            : linea;
+        // Si empieza con emoji grande — separador de sección
+        final esHeader = RegExp(r'^[\u{1F300}-\u{1FFFF}]', unicode: true)
+            .hasMatch(linea) && !esNumerado;
+
+        if (esNumerado) contador++;
+
+        if (esHeader) {
+          return Padding(
+            padding: EdgeInsets.only(top: idx > 0 ? 10 : 0, bottom: 4),
+            child: Text(linea, style: TextStyle(
+              color: acento,
+              fontSize: 12, fontWeight: FontWeight.w700,
+              fontFamily: 'SpaceGrotesk')));
+        }
+
+        if (esNumerado) {
+          final numIdx = contador - 1;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 26, height: 26,
+                decoration: BoxDecoration(
+                  color: acento.withOpacity(0.15),
+                  shape: BoxShape.circle),
+                child: Icon(
+                  numIdx < iconosPasos.length
+                      ? iconosPasos[numIdx]
+                      : Icons.check_circle_outline_rounded,
+                  size: 15, color: acento)),
+              const SizedBox(width: 8),
+              Expanded(child: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(textoLimpio, style: const TextStyle(
+                  color: RDSColor.textMuted,
+                  fontSize: 12, height: 1.45)))),
+            ]));
+        }
+
+        // Línea de texto normal (guión, punto, etc.)
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 5),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Container(
+                width: 4, height: 4,
+                decoration: BoxDecoration(
+                  color: acento.withOpacity(0.5),
+                  shape: BoxShape.circle))),
+            const SizedBox(width: 8),
+            Expanded(child: Text(textoLimpio, style: const TextStyle(
+              color: RDSColor.textMuted,
+              fontSize: 12, height: 1.45))),
+          ]));
+      }).toList());
+  }
+
+  // ── Modo contexto: texto enriquecido ────────────────────────────────────
+  Widget _buildContexto(List<String> lineas) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: lineas.asMap().entries.map((e) {
+        final idx = e.key;
+        final linea = e.value;
+        final esHeader = idx == 0; // Primera línea como destacado
+        return Padding(
+          padding: EdgeInsets.only(bottom: esHeader ? 8 : 5),
+          child: Text(linea, style: TextStyle(
+            color: esHeader
+                ? Colors.white.withOpacity(0.88)
+                : RDSColor.textMuted,
+            fontSize: esHeader ? 13 : 12,
+            fontWeight: esHeader ? FontWeight.w600 : FontWeight.w400,
+            height: 1.5)));
+      }).toList());
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  _BarraProgresoRock
+//  Barra de progreso única con hitos 40%/80%/100% como chips visuales.
+//  Los porcentajes son fijos visualmente; internamente se calculan sobre total.
+// ─────────────────────────────────────────────────────────────────────────────
+class _BarraProgresoRock extends StatelessWidget {
+  final int visitadas;
+  final int total;
+  final Color colorAccento;
+
+  const _BarraProgresoRock({
+    required this.visitadas,
+    required this.total,
+    required this.colorAccento,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final double progreso = total > 0 ? (visitadas / total).clamp(0.0, 1.0) : 0.0;
+    final bool rock40 = progreso >= 0.40;
+    final bool rock80 = progreso >= 0.80;
+    final bool rock100 = visitadas >= total && total > 0;
+
+    // Umbrales calculados dinámicamente sobre el total actual
+    final int umbral40  = total > 0 ? (total * 0.40).ceil() : 1;
+    final int umbral80  = total > 0 ? (total * 0.80).ceil() : 1;
+    final int umbral100 = total;
+
+    // Porcentaje textual del usuario
+    final int pct = total > 0 ? ((visitadas / total) * 100).round() : 0;
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      // ── Encabezado: progreso en texto ─────────────────────────────────
+      Row(children: [
+        Text('$visitadas / $total bares', style: TextStyle(
+          color: colorAccento,
+          fontSize: 12, fontWeight: FontWeight.w700,
+          fontFamily: 'SpaceGrotesk')),
+        const Spacer(),
+        Text('$pct%', style: TextStyle(
+          color: Colors.white.withOpacity(0.55),
+          fontSize: 11, fontWeight: FontWeight.w600)),
+      ]),
+      const SizedBox(height: 6),
+      // ── Barra única con marcadores ────────────────────────────────────
+      SizedBox(
+        height: 14,
+        child: LayoutBuilder(builder: (ctx, constraints) {
+          final double w = constraints.maxWidth;
+          return Stack(children: [
+            // Fondo
+            Positioned.fill(child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFF1A1A1A),
+                borderRadius: BorderRadius.circular(7)))),
+            // Relleno degradé rojo → naranja → amarillo
+            if (progreso > 0)
+              Positioned(
+                left: 0, top: 0, bottom: 0,
+                width: (w * progreso).clamp(0.0, w),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(7),
+                    gradient: LinearGradient(
+                      colors: [
+                        colorAccento,
+                        const Color(0xFFFF6B35),
+                        const Color(0xFFFFB347),
+                      ])))),
+            // Línea marcadora 40%
+            Positioned(
+              left: w * 0.40 - 1,
+              top: 0, bottom: 0, width: 2,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: rock40
+                      ? Colors.white.withOpacity(0.85)
+                      : Colors.white.withOpacity(0.20),
+                  borderRadius: BorderRadius.circular(1)))),
+            // Línea marcadora 80%
+            Positioned(
+              left: w * 0.80 - 1,
+              top: 0, bottom: 0, width: 2,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: rock80
+                      ? Colors.white.withOpacity(0.85)
+                      : Colors.white.withOpacity(0.20),
+                  borderRadius: BorderRadius.circular(1)))),
+          ]);
+        })),
+      const SizedBox(height: 10),
+      // ── Chips de hitos ────────────────────────────────────────────────
+      Row(children: [
+        _HitoPin(
+          emoji: '🎸', nivel: 'Rockero',
+          etiqueta: '40% · $umbral40 bares',
+          alcanzado: rock40, acento: colorAccento),
+        const SizedBox(width: 6),
+        _HitoPin(
+          emoji: '🤟', nivel: 'Referente',
+          etiqueta: '80% · $umbral80 bares',
+          alcanzado: rock80, acento: colorAccento),
+        const SizedBox(width: 6),
+        _HitoPin(
+          emoji: '💀', nivel: 'Leyenda',
+          etiqueta: '100% · $umbral100 bares',
+          alcanzado: rock100, acento: colorAccento),
+      ]),
+    ]);
+  }
+}
+
+class _HitoPin extends StatelessWidget {
+  final String emoji;
+  final String nivel;
+  final String etiqueta;
+  final bool alcanzado;
+  final Color acento;
+  const _HitoPin({
+    required this.emoji, required this.nivel, required this.etiqueta,
+    required this.alcanzado, required this.acento});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        decoration: BoxDecoration(
+          color: alcanzado
+              ? acento.withOpacity(0.14)
+              : const Color(0xFF161616),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: alcanzado
+                ? acento.withOpacity(0.45)
+                : Colors.white.withOpacity(0.07),
+            width: 1)),
+        child: Column(children: [
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text(emoji, style: TextStyle(
+              fontSize: 13,
+              color: alcanzado ? null : const Color(0xFF444444))),
+            const SizedBox(width: 4),
+            if (alcanzado)
+              Icon(Icons.check_circle_rounded,
+                size: 11, color: acento.withOpacity(0.9)),
+          ]),
+          const SizedBox(height: 3),
+          Text(nivel, style: TextStyle(
+            color: alcanzado ? acento : RDSColor.textMuted,
+            fontSize: 9, fontWeight: FontWeight.w800,
+            fontFamily: 'SpaceGrotesk')),
+          const SizedBox(height: 1),
+          Text(etiqueta, style: TextStyle(
+            color: alcanzado
+                ? Colors.white.withOpacity(0.55)
+                : RDSColor.textMuted.withOpacity(0.5),
+            fontSize: 8, fontWeight: FontWeight.w500)),
+        ])));
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
 class _InfoFila extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -33649,7 +34327,8 @@ class _SushiAdminParadaScreenState extends State<_SushiAdminParadaScreen> {
       final callable = FirebaseFunctions.instanceFor(region: 'us-central1')
           .httpsCallable('generarPalabraSecreta');
       final result = await callable.call({
-        'paradaId': widget.paradaId,
+        'paradaId':   widget.paradaId,
+        'circuitoId': widget.circuitoId,
       });
       if (!mounted) return;
       final data     = result.data as Map<String, dynamic>;
