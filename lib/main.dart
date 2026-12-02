@@ -6,7 +6,7 @@
 //  C.C.:         80.173.002
 //  Contacto:     paulflopezp@gmail.com  ·  +57 319 484 0611
 //  Inicio:       21 de octubre de 2025
-//  Versión:      1.0.15 — Android & iOS
+//  Versión:      1.0.25+32 — Android & iOS
 //
 //  Este código fuente es obra original del autor y está protegido por las
 //  leyes colombianas e internacionales de Derechos de Autor (Ley 23 de 1982,
