@@ -41,8 +41,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' as cf;
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'dart:ui' as ui;
@@ -63,9 +64,9 @@ import 'design_system_rutero.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 const bool kSeccionPasaporte    = true;   // Chips y sección Pasaportes
 const bool kSeccionAlrededores  = true;   // Chip y sección Alrededores
-const bool kSeccionGastronomia  = false;  // Chip y sección Gastronomía / Comida Urbana
-const bool kSeccionServicios    = false;  // Chip y sección Servicios (pendiente revisión filtro)
-const bool kSeccionBogota       = false;  // Ciudad Bogotá activa en kCiudadesRegistradas
+const bool kSeccionGastronomia  = false;  // Chip Gastronomía — activar cuando contenido EN esté completo
+const bool kSeccionServicios    = false;  // Chip Servicios — activar cuando filtro categorías esté validado en producción
+// kSeccionBogota eliminado — Bogotá activa directamente en kCiudadesRegistradas
 const bool kSeccionRankings     = true;   // Sección Rankings / Insignias visible
 
 const String kWhatsappAlianza = '573148057983';  // Alianza Local Tours
@@ -76,6 +77,106 @@ const String kWhatsappAlianza = '573148057983';  // Alianza Local Tours
 // Eliminado también el costo de Google Places API.
 // ─────────────────────────────────────────────────────────────
 
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  RUTERO ANALYTICS — Wrapper centralizado de Firebase Analytics
+//
+//  Todos los eventos de la app pasan por aquí.
+//  Si en algún momento se migra de Analytics a otro sistema, solo cambia
+//  este archivo — no hay que buscar `logEvent` por todo el código.
+//
+//  Uso: RuteroAnalytics.circuitoIniciado(circuitoId: ..., nombre: ...);
+//
+//  REQUIERE en pubspec.yaml:
+//    firebase_analytics: ^10.x.x   (mismo SDK que firebase_core ya instalado)
+// ─────────────────────────────────────────────────────────────────────────────
+class RuteroAnalytics {
+  static final FirebaseAnalytics _analytics = FirebaseAnalytics.instance;
+
+  // ── Circuitos ──────────────────────────────────────────────────────────────
+
+  /// Usuario abre la lista de paradas de un circuito por primera vez.
+  static Future<void> circuitoIniciado({
+    required String circuitoId,
+    required String nombre,
+    required String tipo, // 'musico', 'gastronomico', 'cultural', etc.
+  }) => _log('circuito_iniciado', {
+    'circuito_id': circuitoId,
+    'nombre': nombre,
+    'tipo': tipo,
+  });
+
+  /// Usuario completa todas las paradas de un circuito.
+  static Future<void> circuitoCompletado({
+    required String circuitoId,
+    required String nombre,
+    required int paradasTotal,
+    required int diasTranscurridos,
+  }) => _log('circuito_completado', {
+    'circuito_id': circuitoId,
+    'nombre': nombre,
+    'paradas_total': paradasTotal,
+    'dias_transcurridos': diasTranscurridos,
+  });
+
+  // ── Check-in ───────────────────────────────────────────────────────────────
+
+  /// Check-in registrado correctamente.
+  static Future<void> checkinExitoso({
+    required String circuitoId,
+    required String paradaId,
+    required String metodo, // 'gps', 'gps_qr', 'gps_keyword', 'fallback_codigo', 'demo'
+    required int paradaNumero, // posición en el circuito (1-based)
+  }) => _log('checkin_exitoso', {
+    'circuito_id': circuitoId,
+    'parada_id': paradaId,
+    'metodo': metodo,
+    'parada_numero': paradaNumero,
+  });
+
+  /// Intento de check-in fallido (GPS lejos, código incorrecto, error técnico).
+  static Future<void> checkinFallido({
+    required String circuitoId,
+    required String paradaId,
+    required String motivo, // 'distancia', 'permiso_denegado', 'gps_error', 'codigo_incorrecto', 'servicio_inactivo'
+  }) => _log('checkin_fallido', {
+    'circuito_id': circuitoId,
+    'parada_id': paradaId,
+    'motivo': motivo,
+  });
+
+  // ── Planner IA ─────────────────────────────────────────────────────────────
+
+  /// Itinerario IA generado exitosamente.
+  static Future<void> plannerGenerado({
+    required String duracion,   // '2h', 'día completo', etc.
+    required String zona,       // zona de Medellín elegida
+    required bool tieneContexto, // true si se pasó historial de rutas del usuario
+    required int rutasSugeridas,
+  }) => _log('planner_generado', {
+    'duracion': duracion,
+    'zona': zona,
+    'tiene_contexto': tieneContexto ? 1 : 0,
+    'rutas_sugeridas': rutasSugeridas,
+  });
+
+  // ── Navegación ─────────────────────────────────────────────────────────────
+
+  /// Pantalla clave visitada. Usar en initState de cada pantalla principal.
+  static Future<void> pantallaVista(String nombre) =>
+    _analytics.logScreenView(screenName: nombre);
+
+  // ── Interno ────────────────────────────────────────────────────────────────
+
+  static Future<void> _log(String event, Map<String, Object> params) async {
+    try {
+      await _analytics.logEvent(name: event, parameters: params);
+    } catch (e) {
+      // Analytics nunca debe romper el flujo principal
+      debugPrint('📊 Analytics error ($event): $e');
+    }
+  }
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  TIPS SERVICE — reemplaza kTipsPorSitio y kTipsPorSitioEN
@@ -367,6 +468,9 @@ class DeepLinkManager {
       } else if (tipo == 'hotel' && segments.isNotEmpty) {
         final codigo = Uri.decodeComponent(segments.last).toUpperCase();
         _activarHotel(ctx, codigo);
+      } else if (tipo == 'circuito' && segments.isNotEmpty) {
+        final circuitoId = Uri.decodeComponent(segments.last);
+        _abrirCircuito(ctx, circuitoId);
       }
     } catch (e) {
       debugPrint('🔴 Error procesando deep link: $e');
@@ -416,6 +520,24 @@ class DeepLinkManager {
     ));
   }
 
+  void _abrirCircuito(BuildContext ctx, String circuitoId) async {
+    try {
+      final circuitos = await PasaportesService.obtenerPorCiudad('Medellín');
+      final circuito = circuitos.firstWhere(
+        (c) => c.id == circuitoId,
+        orElse: () => circuitos.firstWhere(
+          (c) => c.id.toLowerCase() == circuitoId.toLowerCase(),
+          orElse: () => circuitos.first,
+        ),
+      );
+      if (!ctx.mounted) return;
+      Navigator.of(ctx, rootNavigator: true).push(MaterialPageRoute(
+        builder: (_) => PasaporteDetalleScreen(circuito: circuito)));
+    } catch (e) {
+      debugPrint('🔴 Error abriendo circuito $circuitoId: $e');
+    }
+  }
+
   /// Genera un link/QR de activación para un hotel partner
   static String linkHotel(String codigo) {
     return 'https://rutero-mde.web.app/hotel/${codigo.toUpperCase()}';
@@ -438,6 +560,11 @@ class DeepLinkManager {
   static String linkPerfil(String usuario) {
     // 🚧 Beta: dominio rutero.app pendiente — usar landing actual
     return 'https://rutero-mde.web.app';
+  }
+
+  /// Genera un link compartible para un circuito/pasaporte
+  static String linkCircuito(String circuitoId) {
+    return 'https://rutero-mde.web.app/circuito/${Uri.encodeComponent(circuitoId)}';
   }
 
   void dispose() {
@@ -795,7 +922,7 @@ List<Map<String, dynamic>> filtrarRutasPorCiudad(_CiudadRegistrada? ciudad) {
   final todasRutas = RutasService().rutas;
   debugPrint('🔍 filtrarRutasPorCiudad: total=${todasRutas.length}, ciudad=${ciudad?.ciudad}');
   // Excluir rutas pausadas o inactivas (no visibles para el usuario)
-  final rutasActivas = todasRutas.where((r) {
+  final rutasActivasRaw = todasRutas.where((r) {
     if (r['pausada'] == true) return false;
     // activa puede ser bool false o String "false"
     final activaVal = r['activa'];
@@ -803,6 +930,18 @@ List<Map<String, dynamic>> filtrarRutasPorCiudad(_CiudadRegistrada? ciudad) {
     if (activaVal?.toString().toLowerCase() == 'false') return false;
     return true;
   }).toList();
+
+  // Aplicar kCiudadZonaOverride: si Firestore no tiene ciudad/zona correcta
+  // para una ruta (ej: La Candelaria en Bogotá), el override local lo corrige.
+  // Esto permite que el filtro por ciudad funcione correctamente sin depender
+  // de que cada doc de Firestore tenga el campo ciudad perfectamente configurado.
+  final rutasActivas = rutasActivasRaw.map((r) {
+    final nombre = r['nombre']?.toString() ?? '';
+    final override = kCiudadZonaOverride[nombre];
+    if (override == null) return r;
+    return <String, dynamic>{...r, 'ciudad': override['ciudad'], 'zona': override['zona']};
+  }).toList();
+
   debugPrint('🔍 rutasActivas (no pausadas, no inactivas): ${rutasActivas.length}');
   // En la app, SIEMPRE se filtra por ciudad — el admin ve la ciudad donde está,
   // igual que cualquier usuario. El panel web tiene su propio filtro independiente.
@@ -826,8 +965,9 @@ List<Map<String, dynamic>> filtrarRutasPorCiudad(_CiudadRegistrada? ciudad) {
     return rutaPais.toLowerCase() == ciudad.pais.toLowerCase();
   }).toList();
 
-  // Fallback: si el GPS detectó una ciudad sin rutas (ej: Bogotá sin contenido),
+  // Fallback: si el GPS detectó una ciudad sin rutas (ej: ciudad extranjera),
   // mostrar las rutas de Medellín para que la app no quede vacía.
+  // NOTA: Bogotá ya no llega aquí vacía gracias al override de kCiudadZonaOverride.
   if (resultado.isEmpty && _normCiudad(ciudad.ciudad) != _normCiudad(kCiudadesRegistradas[0].ciudad)) {
     debugPrint('⚠️ filtrarRutasPorCiudad: 0 rutas para ${ciudad.ciudad}, fallback a ${kCiudadesRegistradas[0].ciudad}');
     return rutasActivas.where((r) {
@@ -1450,12 +1590,31 @@ void main() async {
 }
 
 /// Navega al circuito correcto desde el payload de una notificación FCM.
-/// Payload esperado: { 'tipo': 'evento_bar', 'circuitoId': '...' }
+///
+/// Tipos soportados:
+///   'evento_bar'           → abre PasaporteDetalleScreen del circuito
+///   'recordatorio_progreso'→ igual que evento_bar (retomar circuito)
+///   'primer_checkin'       → igual que evento_bar (volver a visitar)
+///   'circuito_nuevo'       → abre PasaporteDetalleScreen del circuito nuevo
+///
+/// Payload mínimo para todos: { 'tipo': '...', 'circuitoId': '...' }
 void _abrirDesdeNotificacion(Map<String, dynamic> data) {
   try {
-    final tipo = data['tipo']?.toString() ?? '';
-    if (tipo != 'evento_bar') return;
+    final tipo       = data['tipo']?.toString() ?? '';
     final circuitoId = data['circuitoId']?.toString() ?? '';
+
+    // Tipos que navegan a un circuito específico
+    const tiposCircuito = {
+      'evento_bar',
+      'recordatorio_progreso',
+      'primer_checkin',
+      'circuito_nuevo',
+    };
+
+    if (!tiposCircuito.contains(tipo)) {
+      debugPrint('⚠️ _abrirDesdeNotificacion: tipo desconocido "$tipo"');
+      return;
+    }
     if (circuitoId.isEmpty) return;
 
     final ctx = kNavKey.currentContext;
@@ -6090,6 +6249,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(RuteroAnalytics.pantallaVista('planner'));
     _cargarItinerarioPrevio();
   }
 
@@ -6301,6 +6461,85 @@ class _PlannerScreenState extends State<PlannerScreen> {
       ? '\n\nReal venues from active circuits in Medellín (bars, restaurants — include them as nightlife or gastronomy activities):\n$lugaresCircuitosStr'
       : '';
 
+    // ── Contexto del usuario: rutas completadas, circuitos en curso, zona preferida ──
+    String _contextoUsuarioES = '';
+    String _contextoUsuarioEN = '';
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid != null) {
+        // 1. Rutas ya completadas por el usuario
+        final snapCompletadas = await FirebaseFirestore.instance
+            .collection('usuarios').doc(uid)
+            .collection('rutasCompletadas').get();
+        final nombresCompletadas = snapCompletadas.docs.map((d) => d.id).toList();
+
+        // 2. Circuitos activos con su progreso real
+        final bufferCircuitosUsuario = StringBuffer();
+        try {
+          final todosCircuitos = await PasaportesService.obtenerPorCiudad('Medellín');
+          for (final c in todosCircuitos) {
+            final progreso = await PasaportesService.progresoCircuito(uid, c.id);
+            if (progreso.isEmpty) continue; // nunca inició este circuito
+            final visitadas = progreso.length;
+            final total     = c.paradasParaPremio > 0 ? c.paradasParaPremio
+                            : c.paradasTotal     > 0 ? c.paradasTotal
+                            : c.paradas.length;
+            bufferCircuitosUsuario.writeln('- ${c.nombre}: $visitadas/$total paradas visitadas');
+          }
+        } catch (_) {}
+        final circuitosEnCurso = bufferCircuitosUsuario.toString().trim();
+
+        // 3. Zona preferida: inferida del último planner guardado en Firestore
+        String zonaFavorita = '';
+        try {
+          final snapPlanner = await FirebaseFirestore.instance
+              .collection('planner_metricas')
+              .where('uid', isEqualTo: uid)
+              .orderBy('timestamp', descending: true)
+              .limit(1).get();
+          if (snapPlanner.docs.isNotEmpty) {
+            zonaFavorita = snapPlanner.docs.first.data()['zonaHotel']?.toString() ?? '';
+          }
+        } catch (_) {}
+
+        // Construir contexto ES
+        final bufES = StringBuffer();
+        if (nombresCompletadas.isNotEmpty) {
+          bufES.writeln('\n\n--- Contexto del usuario (usuario registrado con historial) ---');
+          bufES.writeln('Rutas que el usuario YA COMPLETÓ (NO repetir en el itinerario; ofrecer alternativas similares si coincide su interés):');
+          for (final n in nombresCompletadas) bufES.writeln('  ✓ $n');
+        }
+        if (circuitosEnCurso.isNotEmpty) {
+          if (bufES.isEmpty) bufES.writeln('\n\n--- Contexto del usuario ---');
+          bufES.writeln('Circuitos que el usuario tiene EN CURSO (considerar recomendarlos para completar si coincide con sus intereses):');
+          bufES.write(circuitosEnCurso.split('\n').map((l) => '  $l').join('\n'));
+        }
+        if (zonaFavorita.isNotEmpty) {
+          if (bufES.isEmpty) bufES.writeln('\n\n--- Contexto del usuario ---');
+          bufES.writeln('Zona donde el usuario suele alojarse: $zonaFavorita (usar como orientación geográfica si no especificó otra).');
+        }
+        _contextoUsuarioES = bufES.toString().trimRight();
+
+        // Construir contexto EN
+        final bufEN = StringBuffer();
+        if (nombresCompletadas.isNotEmpty) {
+          bufEN.writeln('\n\n--- User context (registered user with history) ---');
+          bufEN.writeln('Routes the user has ALREADY COMPLETED (do NOT repeat; offer similar alternatives if interest overlaps):');
+          for (final n in nombresCompletadas) bufEN.writeln('  ✓ $n');
+        }
+        if (circuitosEnCurso.isNotEmpty) {
+          if (bufEN.isEmpty) bufEN.writeln('\n\n--- User context ---');
+          bufEN.writeln('Circuits IN PROGRESS (consider recommending to complete if interests match):');
+          bufEN.write(circuitosEnCurso.split('\n').map((l) => '  $l').join('\n'));
+        }
+        if (zonaFavorita.isNotEmpty) {
+          if (bufEN.isEmpty) bufEN.writeln('\n\n--- User context ---');
+          bufEN.writeln('Preferred area: $zonaFavorita (use as geographic reference if none specified).');
+        }
+        _contextoUsuarioEN = bufEN.toString().trimRight();
+      }
+    } catch (_) {} // Si falla, el planner sigue funcionando sin contexto
+
     final interesesStr   = _intereses.join(', ');
     final feriaStr       = _esFeria ? '\n- Las fechas coinciden con la Feria de las Flores 2026 (31 jul – 9 ago). Incluir eventos de Feria relevantes.' : '';
     // Hotel partner — priorizar rutas del hotel en ValentINA
@@ -6331,7 +6570,7 @@ ${_horaSalida != 'No sé aún' ? '- Hora salida último día: $_horaSalida. Ajus
 ${_primeraVez ? '\nIMPORTANTE: incluir íconos de Medellín mapeados a rutas Rutero: Provenza=HUELLAS VIVAS DE EL POBLADO, Pueblito Paisa=DEL ORIGEN PAISA A LA MEDELLIN MODERNA, Escaleras=RUTA TRANSFORMACION URBANA, Botero=DEL ORIGEN PAISA A LA MEDELLIN MODERNA. Si 2+ días incluir RUTA GUATAPE.' : ''}
 
 Rutas disponibles:
-$rutasDisponibles$circuitosPromptES
+$rutasDisponibles$circuitosPromptES$_contextoUsuarioES
 
 Respondé SOLO con JSON válido (sin markdown):
 {"saludo":"...","saludoEN":"...","dias":[{"numero":1,"fecha":"...","esFeria":false,"bloques":[{"periodo":"Mañana","periodoEN":"Morning","emoji":"🌅","rutaNombre":"NOMBRE EXACTO","descripcion":"...","descripcionEN":"...","duracion":"2-3 horas","precio":"Gratis","transporte":"Metro L.A → Est. Acevedo"}]}],"resumen":{"rutas":3,"horasTotales":"6-8 horas","costoEstimado":"~40.000 COP","puntosPosibles":350,"insignias":["Explorador Urbano"]},"tip":"...","tipEN":"..."}
@@ -6350,7 +6589,7 @@ ${_horaSalida != 'No sé aún' ? '- Departure time last day: $_horaSalida. Adjus
 ${_primeraVez ? '\nIMPORTANT: include Medellín icons mapped to routes: Provenza=HUELLAS VIVAS DE EL POBLADO, Pueblito Paisa=DEL ORIGEN PAISA A LA MEDELLIN MODERNA, Comuna 13=RUTA TRANSFORMACION URBANA, Botero=DEL ORIGEN PAISA A LA MEDELLIN MODERNA. If 2+ days add RUTA GUATAPE.' : ''}
 
 Available routes:
-$rutasDisponibles$circuitosPromptEN
+$rutasDisponibles$circuitosPromptEN$_contextoUsuarioEN
 
 Respond ONLY with valid JSON (no markdown):
 {"saludoEN":"...","saludo":"...","dias":[{"numero":1,"fecha":"...","esFeria":false,"bloques":[{"periodo":"Morning","periodoEN":"Morning","emoji":"🌅","rutaNombre":"EXACT NAME","descripcion":"...","descripcionEN":"...","duracion":"2-3 hours","precio":"Free","transporte":"Metro L.A → Est. Acevedo"}]}],"resumen":{"rutas":3,"horasTotales":"6-8 hours","costoEstimado":"~40,000 COP","puntosPosibles":350,"insignias":["Urban Explorer"]},"tip":"...","tipEN":"..."}
@@ -6364,6 +6603,17 @@ Respond ONLY with valid JSON (no markdown):
 
     if (result != null && mounted) {
       await _guardarItinerario(result, _dias);
+      // Analytics: planner generado exitosamente
+      final diasResult = result['dias'] as List<dynamic>? ?? [];
+      unawaited(RuteroAnalytics.plannerGenerado(
+        duracion: '$_dias días',
+        zona: _zonaHotel,
+        tieneContexto: lugaresCircuitosStr.isNotEmpty,
+        rutasSugeridas: diasResult.fold<int>(0, (acc, d) {
+          final bloques = (d['bloques'] as List<dynamic>?) ?? [];
+          return acc + bloques.length;
+        }),
+      ));
       Navigator.of(context).pushReplacement(MaterialPageRoute(
         builder: (_) => _PlannerResultScreen(data: result, dias: _dias)));
     }
@@ -11909,23 +12159,8 @@ class _HomeBodyState extends State<HomeBody> {
                     onTap: () => setState(() => _filtroActivo = 'Pasaportes')),
                   const SizedBox(width: RDSSpace.sm),
                 ],
-                if (kSeccionGastronomia) ...[
-                  CategoryChip(
-                    label: t('Gastronomía','Food'),
-                    icon: RDSIcons.catGastrono,
-                    activo: _filtroActivo == 'Comida Urbana',
-                    onTap: () => setState(() => _filtroActivo = 'Comida Urbana')),
-                  const SizedBox(width: RDSSpace.sm),
-                ],
-                if (kSeccionServicios) ...[
-                  CategoryChip(
-                    label: t('Servicios','Services'),
-                    icon: Icons.room_service_outlined,
-                    activo: _filtroActivo == 'Servicios',
-                    onTap: () => setState(() => _filtroActivo = 'Servicios')),
-                  const SizedBox(width: RDSSpace.sm),
-                ],
-                // kSeccionServicios = false → oculto. Cambiar a true cuando esté listo filtro categorías
+                // kSeccionGastronomia — chip Gastronomía pendiente: activar en kSeccionGastronomia = true (línea 67)
+                // kSeccionServicios   — chip Servicios pendiente: activar cuando el filtro por categoría esté 100% validado en producción
 
               ])),
             const SizedBox(height: 16),
@@ -11957,6 +12192,14 @@ class _HomeBodyState extends State<HomeBody> {
                   child: Center(child: CircularProgressIndicator(
                     color: RDSColor.gold, strokeWidth: 2)))
               else ...[
+              // ── Banner motivacional usuario nuevo ─────────────────────────
+              _HomeNuevoUsuarioBanner(
+                onExplorar: () => RuteroNav.push(context,
+                  RouteDetailScreen(ruta: _rutasFiltradas.isNotEmpty
+                    ? _rutasFiltradas.first
+                    : (_rutas.isNotEmpty ? _rutas.first : <String,dynamic>{})))),
+              // ── Card progreso circuito en curso ───────────────────────────
+              const _HomeCircuitoEnCursoCard(),
               _SectionHeader(
                 titulo: t('🏙️ EN ${(_ciudadDetectada?.ciudad ?? "MEDELLÍN").toUpperCase()}','🏙️ IN ${(_ciudadDetectada?.ciudad ?? "MEDELLÍN").toUpperCase()}'),
                 subtitulo: '${_rutas.where((r) => r["zona"]?.toString().toLowerCase().trim() == "ciudad").length} ${t("rutas disponibles","routes available")}'),
@@ -14739,12 +14982,12 @@ class _RewardScreenState extends State<RewardScreen>
         '¡Acabo de validar "${widget.sitioNombre}" en $rutaNombre! '
         '$progreso sitios · +$puntos puntos 🏆\n'
         '\n$tags\n'
-        '🌿 Descarga Rutero MDE: rutero-mde.web.app';
+        '🌿 Únete a la ruta: $linkRuta';
     final textoEN =
         'Just validated "${widget.sitioNombre}" on $rutaNombre! '
         '$progreso spots · +$puntos points 🏆\n'
         '\n#RuteroMDE #Medellin #TourismMedellin\n'
-        '🌿 Download Rutero MDE: rutero-mde.web.app';
+        '🌿 Join the route: $linkRuta';
     final texto = kLang == 'en' ? textoEN : textoES;
     // Dialog primero — evita que Share.share() en iOS bloquee el contexto
     // y deje el dialog sin respuesta (bug conocido share_plus en iOS)
@@ -17650,6 +17893,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    unawaited(RuteroAnalytics.pantallaVista('mapa'));
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
@@ -20199,6 +20443,267 @@ class _StatChip extends StatelessWidget {
         style: RDSType.labelSm.copyWith(
           color: color, fontWeight: FontWeight.w700)),
     ]));
+}
+
+// ── Banner motivacional para usuario nuevo en home ────────────────────────
+// Aparece solo cuando el usuario no tiene check-ins (puntosTotal == 0).
+// Si no hay sesión activa, muestra versión anónima con CTA a registro.
+// Se oculta automáticamente en cuanto el usuario completa su primer check-in.
+class _HomeNuevoUsuarioBanner extends StatelessWidget {
+  final VoidCallback onExplorar;
+  const _HomeNuevoUsuarioBanner({required this.onExplorar});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = AuthService.currentUser;
+
+    // ── Sin sesión → invitar a registrarse ────────────────────────────────
+    if (user == null) {
+      return _buildBanner(
+        context,
+        emoji: '🗺️',
+        titulo: t('Tu ciudad, en tus manos', 'Your city, in your hands'),
+        subtitulo: t(
+          'Creá tu cuenta gratis y empezá a explorar Medellín con rutas curadas, sellos y puntos.',
+          'Create your free account and start exploring Medellín with curated routes, stamps and points.'),
+        ctaLabel: t('CREAR CUENTA', 'CREATE ACCOUNT'),
+        ctaColor: RDSColor.gold,
+        onCta: () => tabNotifier.value = 3, // Tab perfil → flujo de registro
+      );
+    }
+
+    // ── Con sesión → revisar si tiene check-ins ───────────────────────────
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance
+        .collection('usuarios').doc(user.uid).snapshots(),
+      builder: (ctx, snap) {
+        // Mientras carga o hay error → no mostrar nada (evita flicker)
+        if (!snap.hasData || snap.data?.data() == null) return const SizedBox.shrink();
+        final data = snap.data!.data() as Map<String, dynamic>;
+        final int puntos = (data['puntosTotal'] ?? 0) as int;
+        final int sitios = (data['sitiosVisitados'] ?? 0) as int;
+
+        // Ya exploró algo → ocultar banner
+        if (puntos > 0 || sitios > 0) return const SizedBox.shrink();
+
+        // Usuario nuevo — mostrar banner motivacional
+        final nombre = user.displayName?.split(' ').first ?? user.email?.split('@').first ?? '';
+        final saludo = nombre.isNotEmpty
+          ? t('¡Hola, $nombre!', 'Hey, $nombre!')
+          : t('¡Bienvenido a Rutero!', 'Welcome to Rutero!');
+
+        return _buildBanner(
+          context,
+          emoji: '🌿',
+          titulo: saludo,
+          subtitulo: t(
+            'Medellín te espera. Elegí una ruta, visitá los sitios y ganá puntos e insignias en el camino.',
+            'Medellín is waiting. Pick a route, visit the spots and earn points and badges along the way.'),
+          ctaLabel: t('EMPEZAR A EXPLORAR', 'START EXPLORING'),
+          ctaColor: RDSColor.green,
+          onCta: onExplorar,
+        );
+      });
+  }
+
+  Widget _buildBanner(
+    BuildContext context, {
+    required String emoji,
+    required String titulo,
+    required String subtitulo,
+    required String ctaLabel,
+    required Color ctaColor,
+    required VoidCallback onCta,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: RDSColor.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: ctaColor.withOpacity(0.30)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            ctaColor.withOpacity(0.07),
+            RDSColor.card,
+            RDSColor.card,
+          ])),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // Emoji + título
+        Row(children: [
+          Text(emoji, style: const TextStyle(fontSize: 28)),
+          const SizedBox(width: 10),
+          Expanded(child: Text(titulo,
+            style: TextStyle(
+              color: ctaColor,
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              fontFamily: 'SpaceGrotesk',
+              letterSpacing: 0.3))),
+        ]),
+        const SizedBox(height: 8),
+        // Subtítulo descriptivo
+        Text(subtitulo,
+          style: const TextStyle(
+            color: RDSColor.textMuted,
+            fontSize: 12.5,
+            height: 1.5)),
+        const SizedBox(height: 14),
+        // CTA botón
+        GestureDetector(
+          onTap: onCta,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            decoration: BoxDecoration(
+              color: ctaColor.withOpacity(0.12),
+              borderRadius: RDSRadius.bFull,
+              border: Border.all(color: ctaColor.withOpacity(0.45))),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.explore_rounded, color: ctaColor, size: 14),
+              const SizedBox(width: 6),
+              Text(ctaLabel,
+                style: TextStyle(
+                  color: ctaColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.2)),
+            ]))),
+      ]));
+  }
+}
+
+// ── Card de circuito en curso para home ───────────────────────────────────────
+// Aparece cuando el usuario tiene ≥1 check-in en algún circuito activo pero
+// aún no lo ha completado. Usa FutureBuilder para no bloquear el render del home.
+// Si el usuario tiene varios circuitos en curso, muestra solo el más avanzado.
+class _HomeCircuitoEnCursoCard extends StatelessWidget {
+  const _HomeCircuitoEnCursoCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final user = AuthService.currentUser;
+    if (user == null) return const SizedBox.shrink();
+
+    return FutureBuilder<_ProgresoCircuito?>(
+      future: _cargarCircuitoEnCurso(user.uid),
+      builder: (ctx, snap) {
+        if (!snap.hasData || snap.data == null) return const SizedBox.shrink();
+        final prog = snap.data!;
+        final porcentaje = prog.total > 0 ? prog.visitadas / prog.total : 0.0;
+        // Derivar color de acento del primer valor del gradiente hero del circuito
+        Color color = RDSColor.gold;
+        if (prog.circuito.gradienteHero.isNotEmpty) {
+          final hex = prog.circuito.gradienteHero.first.replaceFirst('#', '');
+          final parsed = int.tryParse('FF$hex', radix: 16);
+          if (parsed != null) color = Color(parsed);
+        }
+
+        return GestureDetector(
+          onTap: () => RuteroNav.push(context, PasaporteDetalleScreen(circuito: prog.circuito)),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: RDSColor.card,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: color.withOpacity(0.35))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              // Encabezado
+              Row(children: [
+                Text(prog.circuito.premioEmoji.isNotEmpty ? prog.circuito.premioEmoji : '🗺️',
+                  style: const TextStyle(fontSize: 22)),
+                const SizedBox(width: 10),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(
+                    t('CIRCUITO EN CURSO', 'CIRCUIT IN PROGRESS'),
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.3,
+                      fontFamily: 'SpaceGrotesk')),
+                  const SizedBox(height: 2),
+                  Text(prog.circuito.nombre,
+                    style: const TextStyle(
+                      color: RDSColor.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: 'SpaceGrotesk'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+                ])),
+                const SizedBox(width: 8),
+                // CTA compacto
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: color.withOpacity(0.12),
+                    borderRadius: RDSRadius.bFull,
+                    border: Border.all(color: color.withOpacity(0.45))),
+                  child: Text(
+                    t('CONTINUAR', 'CONTINUE'),
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.2,
+                      fontFamily: 'SpaceGrotesk'))),
+              ]),
+              const SizedBox(height: 12),
+              // Barra de progreso
+              Row(children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: porcentaje,
+                      minHeight: 5,
+                      backgroundColor: color.withOpacity(0.12),
+                      valueColor: AlwaysStoppedAnimation<Color>(color)))),
+                const SizedBox(width: 10),
+                Text(
+                  '${prog.visitadas}/${prog.total} ${t("paradas", "stops")}',
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: 'SpaceGrotesk')),
+              ]),
+            ])));
+      });
+  }
+
+  static Future<_ProgresoCircuito?> _cargarCircuitoEnCurso(String uid) async {
+    try {
+      final circuitos = await PasaportesService.obtenerPorCiudad('Medellín');
+      final activos = circuitos.where((c) => c.visible).toList();
+
+      _ProgresoCircuito? mejor;
+      for (final c in activos) {
+        final prog = await PasaportesService.progresoCircuito(uid, c.id);
+        final visitadas = prog.length;
+        if (visitadas == 0) continue;             // sin check-ins — omitir
+        if (visitadas >= c.paradas.length && c.paradas.isNotEmpty) continue; // ya completó
+        // Tomar el circuito con más paradas visitadas (más avanzado)
+        if (mejor == null || visitadas > mejor.visitadas) {
+          mejor = _ProgresoCircuito(
+            circuito: c,
+            visitadas: visitadas,
+            total: c.paradas.isNotEmpty ? c.paradas.length : visitadas + 1);
+        }
+      }
+      return mejor;
+    } catch (_) { return null; }
+  }
+}
+
+class _ProgresoCircuito {
+  final CircuitoFestival circuito;
+  final int visitadas;
+  final int total;
+  const _ProgresoCircuito({required this.circuito, required this.visitadas, required this.total});
 }
 
 // _HeaderChip — alias de compatibilidad
@@ -24194,6 +24699,10 @@ class ParadaCircuito {
   final String eventoNombre;
   final String descripcionEvento;
   final String eventoHora;
+  /// Código numérico de 4 dígitos para validación offline cuando GPS falla.
+  /// El operador del lugar lo ve en Firebase Console y lo da al visitante.
+  /// Rota manualmente. Si está vacío el fallback por código no está disponible.
+  final String codigoFallback;
 
   const ParadaCircuito({
     required this.id,
@@ -24235,6 +24744,7 @@ class ParadaCircuito {
     this.eventoNombre = '',
     this.descripcionEvento = '',
     this.eventoHora = '',
+    this.codigoFallback = '',
   });
 
   factory ParadaCircuito.fromFirestore(String docId, Map<String, dynamic> d) {
@@ -24296,6 +24806,9 @@ class ParadaCircuito {
       eventoNombre: d['eventoNombre']?.toString() ?? '',
       descripcionEvento: d['descripcionEvento']?.toString() ?? '',
       eventoHora: d['eventoHora']?.toString() ?? '',
+      // codigoFallback: vacío → fallback por código no disponible en esta parada.
+      // El operador lo configura en Firebase Console; rota manualmente.
+      codigoFallback: d['codigoFallback']?.toString() ?? '',
     );
   }
 }
@@ -24340,6 +24853,11 @@ class CircuitoFestival {
   /// Precios del menú para circuitos tipo Sushi.
   /// Mapa con claves: sushi, sushiSoda, sushiCerveza (valores en COP).
   final Map<String, int> precios;
+  /// Control de visibilidad operacional desde Firestore.
+  /// true  = aparece en la lista de pasaportes (default cuando el campo no existe).
+  /// false = oculto para todos sin necesidad de build ni deploy.
+  /// Distinto de `pausado` (que oculta sin borrar) y de `esProspecto` (hardcodeado).
+  final bool visible;
 
   const CircuitoFestival({
     required this.id,
@@ -24365,6 +24883,7 @@ class CircuitoFestival {
     this.skin = '',
     this.esDemoData = false,
     this.precios = const {},
+    this.visible = true,
   });
 
   factory CircuitoFestival.fromFirestore(String docId, Map<String, dynamic> d,
@@ -24392,6 +24911,9 @@ class CircuitoFestival {
       nombreEN: d['nombreEN']?.toString() ?? '',
       skin:     d['skin']?.toString() ?? '',
       esDemoData: d['esDemoData'] as bool? ?? false,
+      // visible: null/ausente → true (retrocompatible — circuitos existentes
+      // sin el campo siguen apareciendo). Solo false explícito los oculta.
+      visible: d['visible'] as bool? ?? true,
       precios: () {
         final raw = d['precios'];
         if (raw is Map) {
@@ -24408,8 +24930,10 @@ class CircuitoFestival {
 
   bool get esSushi    => skin == 'arcade_sushi' || id == 'sushi_mde_2027';
   bool get esCerveza  => tipo == 'cerveza_artesanal' || skin == 'craft_beer';
-  // Circuitos prospecto que NO deben mostrarse en la lista pública todavía
-  bool get esProspecto => false; // museos activado dic 2026
+  // Un circuito se oculta si visible==false en Firestore.
+  // Sin campo o visible==true → se muestra (retrocompatible).
+  // Para activar/desactivar: editar campo `visible` en Firebase Console, sin build.
+  bool get esProspecto => !visible;
 
   Color get colorGradienteA {
     try { return Color(int.parse(gradienteHero[0].replaceAll('#', '0xFF'))); }
@@ -24578,6 +25102,15 @@ class PasaportesService {
       }, SetOptions(merge: true));
 
       await batch.commit();
+
+      // 📊 Analytics — check-in exitoso
+      unawaited(RuteroAnalytics.checkinExitoso(
+        circuitoId: circuitoId,
+        paradaId: paradaId,
+        metodo: metodo,
+        paradaNumero: 0, // 0 = posición desconocida en este punto; se enriquece desde la UI si se necesita
+      ));
+
       return true;
     } catch (_) { return false; }
   }
@@ -25987,6 +26520,7 @@ class _RankingPasaporteScreenState extends State<_RankingPasaporteScreen> {
   void initState() {
     super.initState();
     _uidActual = FirebaseAuth.instance.currentUser?.uid;
+    unawaited(RuteroAnalytics.pantallaVista('ranking_${widget.circuito.id}'));
     _cargar();
   }
 
@@ -26170,6 +26704,30 @@ class _RankingPasaporteScreenState extends State<_RankingPasaporteScreen> {
               'Explorador con más puntos = check-ins + trivias correctas',
               style: TextStyle(color: Colors.white38, fontSize: 11))),
           ]))),
+        // ── Card "Tu posición en el ranking" ─────────────────────────────────
+        if (!_cargando && _uidActual != null)
+          Builder(builder: (_) {
+            final idx = _ranking.indexWhere((e) => e['uid'] == _uidActual);
+            if (idx < 0) {
+              // Usuario no está en el ranking — motivar a entrar
+              return SliverToBoxAdapter(child: _RankingMotivacionCard(
+                acento: acento,
+                circuito: c,
+                posicion: null,
+                ptsActuales: 0,
+                ptsSiguiente: null));
+            }
+            final int ptsActuales = _ranking[idx]['puntosTotal'] ?? 0;
+            final int? ptsSiguiente = idx > 0
+                ? (_ranking[idx - 1]['puntosTotal'] ?? 0) as int
+                : null; // ya está en el top
+            return SliverToBoxAdapter(child: _RankingMotivacionCard(
+              acento: acento,
+              circuito: c,
+              posicion: idx + 1,
+              ptsActuales: ptsActuales,
+              ptsSiguiente: ptsSiguiente));
+          }),
         if (_cargando)
           SliverFillRemaining(child: Center(child: CircularProgressIndicator(
             color: acento, strokeWidth: 2)))
@@ -26314,15 +26872,170 @@ class _RankingPasaporteScreenState extends State<_RankingPasaporteScreen> {
                 ]));
             },
             childCount: _ranking.length)),
+        // ── Card "Cómo subir puntos" — siempre visible al pie ────────────────
+        if (!_cargando)
+          SliverToBoxAdapter(child: _RankingComoSubirCard(
+            acento: acento, circuito: c)),
         // Pie — créditos
         SliverToBoxAdapter(child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 24, 16, 48),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
           child: Text(
             'DNDA 1-2025-110420 · Créame Alcaldía de Medellín · Participante BTIF 2026',
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white24, fontSize: 10)))),
       ]));
   }
+}
+
+// ── Widget: card de posición y motivación personalizada ────────────────────────
+class _RankingMotivacionCard extends StatelessWidget {
+  final Color acento;
+  final CircuitoFestival circuito;
+  final int? posicion;      // null = no está en el ranking todavía
+  final int ptsActuales;
+  final int? ptsSiguiente; // null = ya es el #1
+
+  const _RankingMotivacionCard({
+    required this.acento,
+    required this.circuito,
+    required this.posicion,
+    required this.ptsActuales,
+    required this.ptsSiguiente,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final esRock = circuito.tipo == 'musico';
+    final esCerveza = circuito.esCerveza;
+    final String unidad = esRock ? 'bar' : esCerveza ? 'cervecería' : 'museo';
+
+    String titulo;
+    String subtitulo;
+    IconData icono;
+
+    if (posicion == null) {
+      // Sin check-ins aún
+      titulo = t('¡Aún no estás en el ranking!', 'You\'re not on the leaderboard yet!');
+      subtitulo = t(
+        'Hacé tu primer check-in en un $unidad para aparecer aquí.',
+        'Do your first check-in at a $unidad to appear here.');
+      icono = Icons.emoji_flags_rounded;
+    } else if (ptsSiguiente == null) {
+      // Es el #1
+      titulo = t('🏆 Sos el #1 del ranking', '🏆 You\'re #1 on the leaderboard');
+      subtitulo = t(
+        '¡Mantené la cima! Seguí visitando $unidad${esRock || esCerveza ? "es" : "s"} y respondiendo trivias.',
+        'Stay on top! Keep visiting ${unidad}s and answering trivia.');
+      icono = Icons.military_tech_rounded;
+    } else {
+      // Está en el ranking pero no es el primero
+      final diff = ptsSiguiente! - ptsActuales;
+      titulo = t('Tu posición: #$posicion', 'Your position: #$posicion');
+      subtitulo = t(
+        'Estás a $diff pts del puesto anterior. Visitá otro $unidad (+50 pts) o respondé una trivia (+30 pts) para subir.',
+        'You\'re $diff pts away from the spot above. Visit another $unidad (+50 pts) or answer trivia (+30 pts) to climb.');
+      icono = Icons.trending_up_rounded;
+    }
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: acento.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: acento.withOpacity(0.30))),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icono, color: acento, size: 20),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(titulo,
+            style: TextStyle(
+              color: acento, fontSize: 12,
+              fontWeight: FontWeight.w800,
+              fontFamily: 'SpaceGrotesk')),
+          const SizedBox(height: 4),
+          Text(subtitulo,
+            style: const TextStyle(
+              color: Colors.white54, fontSize: 11, height: 1.4)),
+          if (posicion != null && ptsActuales > 0) ...[
+            const SizedBox(height: 6),
+            Text(
+              t('Tus puntos: $ptsActuales pts', 'Your points: $ptsActuales pts'),
+              style: const TextStyle(
+                color: Colors.white38, fontSize: 10,
+                fontWeight: FontWeight.w600)),
+          ],
+        ])),
+      ]));
+  }
+}
+
+// ── Widget: card "Cómo subir puntos" — instrucciones al pie ────────────────────
+class _RankingComoSubirCard extends StatelessWidget {
+  final Color acento;
+  final CircuitoFestival circuito;
+  const _RankingComoSubirCard({required this.acento, required this.circuito});
+
+  @override
+  Widget build(BuildContext context) {
+    final esRock = circuito.tipo == 'musico';
+    final esCerveza = circuito.esCerveza;
+    final String unidad = esRock ? 'bar' : esCerveza ? 'cervecería' : 'museo';
+    final String unidadPl = esRock || esCerveza ? '${unidad}es' : '${unidad}s';
+
+    final tips = [
+      _RankingTip(
+        emoji: '📍',
+        texto: t(
+          'Check-in en un $unidad → +50 pts',
+          'Check-in at a $unidad → +50 pts')),
+      _RankingTip(
+        emoji: '🧠',
+        texto: t(
+          'Trivia correcta por parada → +30 pts',
+          'Correct trivia per stop → +30 pts')),
+      _RankingTip(
+        emoji: '⚡',
+        texto: t(
+          'Más $unidadPl = más puntos acumulados',
+          'More $unidadPl = more accumulated points')),
+    ];
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1C2018),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white12)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.bolt_rounded, color: Colors.white38, size: 14),
+          const SizedBox(width: 6),
+          Text(
+            t('CÓMO SUMAR PUNTOS', 'HOW TO EARN POINTS'),
+            style: const TextStyle(
+              color: Colors.white38,
+              fontSize: 9,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.3)),
+        ]),
+        const SizedBox(height: 10),
+        ...tips.map((tip) => Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(children: [
+            Text(tip.emoji, style: const TextStyle(fontSize: 14)),
+            const SizedBox(width: 8),
+            Expanded(child: Text(tip.texto,
+              style: const TextStyle(color: Colors.white60, fontSize: 11))),
+          ]))),
+      ]));
+  }
+}
+
+class _RankingTip {
+  final String emoji, texto;
+  const _RankingTip({required this.emoji, required this.texto});
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -26353,6 +27066,11 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
     super.initState();
     _cargarProgreso();
     PasaportesService.suscribirFCMCircuito(widget.circuito.id);
+    unawaited(RuteroAnalytics.circuitoIniciado(
+      circuitoId: widget.circuito.id,
+      nombre: widget.circuito.nombre,
+      tipo: widget.circuito.tipo,
+    ));
   }
 
   Future<void> _cargarProgreso({bool verificarNivel = false}) async {
@@ -26422,6 +27140,76 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
   int get _visitadas => _progreso.length;
   int get _total => widget.circuito.paradasTotal;
   bool get _completado => _visitadas >= widget.circuito.paradasParaPremio;
+
+  void _compartirCircuito() {
+    final c = widget.circuito;
+    final user = AuthService.currentUser;
+    final nombreUsuario = user?.displayName ?? user?.email?.split('@').first ?? 'Rutero';
+    final link = DeepLinkManager.linkCircuito(c.id);
+    final tags = _hashtagsPorContexto(c.nombre);
+    final textoES = _completado
+        ? '¡Completé el circuito "${c.nombre}" en Rutero MDE! 🏆\n'
+          '${c.premioEmoji} ${c.premioNombre}\n'
+          '${_visitadas}/${c.paradasParaPremio} paradas visitadas\n'
+          '\n$tags\n'
+          '🌿 Sumate al circuito: $link'
+        : 'Estoy explorando "${c.nombre}" en Rutero MDE 🗺️\n'
+          '${_visitadas}/${c.paradasParaPremio} paradas visitadas\n'
+          '\n$tags\n'
+          '🌿 Unite al circuito: $link';
+    final textoEN = _completado
+        ? 'I completed the "${c.nombre}" circuit on Rutero MDE! 🏆\n'
+          '${c.premioEmoji} ${c.premioNombre}\n'
+          '${_visitadas}/${c.paradasParaPremio} stops visited\n'
+          '\n#RuteroMDE #Medellin #CircuitoMDE\n'
+          '🌿 Join the circuit: $link'
+        : 'Exploring the "${c.nombre}" circuit on Rutero MDE 🗺️\n'
+          '${_visitadas}/${c.paradasParaPremio} stops visited\n'
+          '\n#RuteroMDE #Medellin #CircuitoMDE\n'
+          '🌿 Join the circuit: $link';
+    final texto = kLang == 'en' ? textoEN : textoES;
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: RDSColor.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(RDSRadius.xl)),
+        title: Row(children: [
+          Text(_completado ? '🏆' : '🗺️', style: const TextStyle(fontSize: 22)),
+          const SizedBox(width: 8),
+          Expanded(child: Text(
+            t(_completado ? 'Compartir logro' : 'Compartir progreso',
+              _completado ? 'Share achievement' : 'Share progress'),
+            style: const TextStyle(color: RDSColor.textPrimary,
+              fontSize: 16, fontWeight: FontWeight.w800))),
+        ]),
+        content: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: RDSColor.surface, borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: c.colorGradienteA.withOpacity(0.25))),
+          child: Text(texto,
+            style: const TextStyle(color: RDSColor.textPrimary,
+              fontSize: 13, height: 1.5))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context),
+            child: Text(t('Cerrar', 'Close'),
+              style: const TextStyle(color: RDSColor.textMuted))),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              Share.share(texto,
+                subject: t(
+                  _completado
+                    ? 'Rutero MDE — Circuito completado'
+                    : 'Rutero MDE — En el circuito',
+                  _completado
+                    ? 'Rutero MDE — Circuit completed'
+                    : 'Rutero MDE — On the circuit'));
+            },
+            child: Text(t('¡COMPARTIR!', 'SHARE!'),
+              style: TextStyle(color: c.colorGradienteA, fontWeight: FontWeight.w800))),
+        ]));
+  }
 
   List<ParadaCircuito> get _paradasFiltradas {
     var lista = widget.circuito.paradas;
@@ -26493,7 +27281,7 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
               onTap: () => RuteroNav.push(context,
                 _RankingPasaporteScreen(circuito: widget.circuito)),
               child: Container(
-                margin: const EdgeInsets.only(right: 12, top: 8, bottom: 8),
+                margin: const EdgeInsets.only(top: 8, bottom: 8),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
                   color: Colors.black54, borderRadius: BorderRadius.circular(20)),
@@ -26505,6 +27293,26 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
                     style: const TextStyle(color: Colors.white, fontSize: 11,
                       fontWeight: FontWeight.w700)),
                 ]))),
+            if (_visitadas > 0)
+              GestureDetector(
+                onTap: _compartirCircuito,
+                child: Container(
+                  margin: const EdgeInsets.only(right: 12, top: 8, bottom: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: _completado
+                      ? c.colorGradienteA.withOpacity(0.25)
+                      : Colors.black54,
+                    borderRadius: BorderRadius.circular(20),
+                    border: _completado
+                      ? Border.all(color: c.colorGradienteA.withOpacity(0.6))
+                      : null),
+                  child: Icon(
+                    _completado
+                      ? Icons.emoji_events_rounded
+                      : Icons.share_outlined,
+                    color: _completado ? c.colorGradienteA : Colors.white70,
+                    size: 18))),
           ],
           flexibleSpace: FlexibleSpaceBar(
             background: Container(
@@ -27267,6 +28075,8 @@ class _SushiFighter {
   final String whatsapp;
   final String encargado;
   final String imagenUrl; // URL de Firebase Storage — foto real del plato
+  /// Código de 4 dígitos para validación offline cuando GPS falla.
+  final String codigoFallback;
 
   const _SushiFighter({
     required this.id,
@@ -27292,6 +28102,7 @@ class _SushiFighter {
     this.whatsapp = '',
     this.encargado = '',
     this.imagenUrl = '',
+    this.codigoFallback = '',
   });
 
   factory _SushiFighter.fromFirestore(String docId, Map<String, dynamic> d) {
@@ -27319,6 +28130,7 @@ class _SushiFighter {
       whatsapp: d['whatsapp']?.toString() ?? '',
       encargado: d['encargado']?.toString() ?? '',
       imagenUrl: d['fotoURL']?.toString() ?? '',
+      codigoFallback: d['codigoFallback']?.toString() ?? '',
     );
   }
 
@@ -28371,8 +29183,57 @@ class _SushiArcadeScreenState extends State<_SushiArcadeScreen>
           _regla('4', 'La foto es opcional pero suma +100 XP adicionales'),
           _regla('5', 'El PowerScore final = promedio ponderado de todos los votos'),
         ])),
+      // ── Premios ───────────────────────────────────────────────────────────
+      Container(
+        margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: _ArcC.panel,
+          border: Border.all(color: _ArcC.gold.withOpacity(0.5))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Text('🏆 PREMIOS', style: _pxS(8, _ArcC.gold)),
+            const SizedBox(width: 8),
+            Text('BATALLA DE SUSHI MDE 2027', style: _pxS(5, _ArcC.fg3)),
+          ]),
+          const SizedBox(height: 2),
+          Container(height: 1, color: _ArcC.gold.withOpacity(0.3),
+            margin: const EdgeInsets.only(bottom: 12)),
+          _premioItem('🥇', 'Mayor puntaje acumulado en app',
+            'Comensal — Premio ranking', _ArcC.gold),
+          _premioItem('🎮', 'Consola retro al azar',
+            'Comensal — Sorteo aleatorio', _ArcC.cyan),
+          _premioItem('🍱', '10 anchetas productos asiáticos JP + KR',
+            'Comensales — Sorteo', _ArcC.green),
+          _premioItem('🎟️', '10 bonos cortesía',
+            'Comensales — Sorteo', _ArcC.fg2),
+          _premioItem('🖼️', 'Cuadro consola dorado',
+            'Restaurante ganador', _ArcC.gold),
+          const SizedBox(height: 4),
+          Text(
+            '* Los sorteos se realizan al cierre del evento entre todos los comensales que votaron.',
+            style: _pxS(4, _ArcC.fg3)),
+        ])),
       _buildLegal(),
     ]);
+  }
+
+  Widget _premioItem(String emoji, String nombre, String categoria, Color color) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(emoji, style: const TextStyle(fontSize: 20)),
+        const SizedBox(width: 10),
+        Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(nombre,
+            style: TextStyle(fontSize: 13, color: color,
+              fontWeight: FontWeight.w700, decoration: TextDecoration.none)),
+          Text(categoria,
+            style: const TextStyle(fontSize: 11, color: _ArcC.fg3,
+              decoration: TextDecoration.none)),
+        ])),
+      ]));
   }
 
   Widget _regla(String num, String texto) {
@@ -28495,14 +29356,14 @@ class _SushiFighterDetalleScreenState
   bool _gpsConfirmado = false;
   bool _gpsVerificando = false;
   String? _gpsMensaje; // null = sin intentar, '' = ok, 'TEXTO' = error
-  File? _foto;
+  // Fallback por código cuando el GPS falla en circuito Sushi
+  bool _fallbackIntentado = false;
+  final _fallbackCodigoCtrl = TextEditingController();
+  File? _fotoPlato;    // opcional — foto del plato con marca de agua arcade
+  File? _fotoFactura;  // obligatoria — foto de la factura (habilita la participación)
 
-  // ── Palabra secreta de consumo ────────────────────────────────────────────
-  final TextEditingController _palabraCtrl = TextEditingController();
-  bool _palabraValida = false;
-  bool _palabraVerificando = false;
-  String? _palabraMensaje; // null = sin intentar, '' = ok, 'TEXTO' = error
-  String _palabraIngresada = '';
+  // ── Celular del comensal (opcional — para notificar si gana) ──────────────
+  final _celularCtrl = TextEditingController();
 
   // ── Tips expandibles ──────────────────────────────────────────────────────
   bool _tipsExpandido = false;
@@ -28510,6 +29371,7 @@ class _SushiFighterDetalleScreenState
   @override
   void initState() {
     super.initState();
+    unawaited(RuteroAnalytics.pantallaVista('sushi_${f.id}'));
     _blinkCtrl = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 700))
       ..repeat(reverse: true);
@@ -28519,96 +29381,122 @@ class _SushiFighterDetalleScreenState
   @override
   void dispose() {
     _blinkCtrl.dispose();
-    _palabraCtrl.dispose();
+    _fallbackCodigoCtrl.dispose();
+    _celularCtrl.dispose();
     super.dispose();
   }
 
   _SushiFighter get f => widget.fighter;
 
-  /// Verifica la palabra secreta contra la PARADA específica en Firestore.
-  /// Cada restaurante tiene su propia palabraActual (generada on-demand por el mesero).
-  /// Si la parada no tiene palabra configurada aún → modo permisivo.
-  Future<void> _verificarPalabra() async {
-    final ingresada = _palabraCtrl.text.trim().toUpperCase();
-    if (ingresada.isEmpty) return;
-    setState(() { _palabraVerificando = true; _palabraMensaje = null; });
-    try {
-      // ── Leer fechas del evento global ─────────────────────────────────────
-      final eventoDoc = await FirebaseFirestore.instance
-          .collection('circuitos_festivales')
-          .doc(widget.circuito.id)
-          .get();
-
-      final eventoData = eventoDoc.data();
-      if (!eventoDoc.exists || eventoData == null || !mounted) {
-        setState(() {
-          _palabraVerificando = false;
-          _palabraMensaje = 'No se pudo verificar · intenta de nuevo';
-        });
-        return;
-      }
-
-      final fechaFin   = (eventoData['fechaFin'] as Timestamp?)?.toDate();
-
-      // ── Hard stop: evento cerrado ─────────────────────────────────────────
-      if (fechaFin != null && DateTime.now().isAfter(fechaFin)) {
-        setState(() {
-          _palabraVerificando = false;
-          _palabraMensaje = '⏰ EVENTO CERRADO · el periodo de votación terminó';
-        });
-        return;
-      }
-
-      // ── Leer palabraActual de esta PARADA específica ──────────────────────
-      final paradaDoc = await FirebaseFirestore.instance
-          .collection('circuitos_festivales')
-          .doc(widget.circuito.id)
-          .collection('paradas')
-          .doc(widget.fighter.id)
-          .get();
-
-      final paradaData = paradaDoc.data();
-      if (!paradaDoc.exists || paradaData == null || !mounted) {
-        setState(() {
-          _palabraVerificando = false;
-          _palabraMensaje = 'No se pudo verificar · intenta de nuevo';
-        });
-        return;
-      }
-
-      final palabraReal = (paradaData['palabraActual'] as String? ?? '').toUpperCase().trim();
-
-      // Si la parada aún no tiene palabra configurada → modo permisivo (solo GPS)
-      if (palabraReal.isEmpty) {
-        setState(() {
-          _palabraValida    = true;
-          _palabraIngresada = ingresada;
-          _palabraVerificando = false;
-          _palabraMensaje   = '';
-        });
-        return;
-      }
-
-      if (ingresada == palabraReal) {
-        setState(() {
-          _palabraValida    = true;
-          _palabraIngresada = ingresada;
-          _palabraVerificando = false;
-          _palabraMensaje   = '';
-        });
-      } else {
-        setState(() {
-          _palabraVerificando = false;
-          _palabraMensaje = '❌ CÓDIGO INCORRECTO · pídelo al equipo del restaurante';
-        });
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _palabraVerificando = false;
-        _palabraMensaje = 'Error de conexión · intenta de nuevo';
-      });
-    }
+  /// Fallback por código para el flujo Sushi.
+  Future<void> _mostrarFallbackCodigo() async {
+    _fallbackCodigoCtrl.clear();
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: RDSColor.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) {
+        String? errorLocal;
+        bool procesandoLocal = false;
+        return StatefulBuilder(
+          builder: (ctx2, setLocal) => Padding(
+            padding: EdgeInsets.only(
+              left: 24, right: 24, top: 24,
+              bottom: MediaQuery.of(ctx2).viewInsets.bottom + 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  const Text('🔐', style: TextStyle(fontSize: 28)),
+                  const SizedBox(width: 10),
+                  Text('Código del lugar',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700,
+                      color: RDSColor.textPrimary)),
+                ]),
+                const SizedBox(height: 8),
+                Text(
+                  'Pídele al staff el código de 4 dígitos y escríbelo abajo.',
+                  style: TextStyle(fontSize: 14, color: RDSColor.textMuted)),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: _fallbackCodigoCtrl,
+                  keyboardType: TextInputType.number,
+                  maxLength: 4,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800,
+                    letterSpacing: 12),
+                  decoration: InputDecoration(
+                    hintText: '• • • •',
+                    counterText: '',
+                    errorText: errorLocal,
+                    filled: true,
+                    fillColor: RDSColor.card,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: procesandoLocal ? null : () async {
+                      final codigo = _fallbackCodigoCtrl.text.trim();
+                      if (codigo.length < 4) {
+                        setLocal(() => errorLocal = 'Ingresa los 4 dígitos');
+                        return;
+                      }
+                      if (codigo != f.codigoFallback) {
+                        setLocal(() => errorLocal =
+                          'Código incorrecto · Pídelo de nuevo al staff');
+                        return;
+                      }
+                      setLocal(() { errorLocal = null; procesandoLocal = true; });
+                      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+                      if (uid.isEmpty) { Navigator.pop(ctx2); return; }
+                      final ok = await PasaportesService.registrarCheckIn(
+                        uid: uid,
+                        circuitoId: widget.circuito.id,
+                        paradaId: f.id,
+                        esConsumo: false,
+                        latUsuario: f.lat,
+                        lngUsuario: f.lng,
+                        metodo: 'fallback_codigo');
+                      if (mounted) {
+                        Navigator.pop(ctx2);
+                        if (ok) setState(() { _gpsConfirmado = true; });
+                        if (!ok) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: const Text(
+                              '⚠️ No se pudo registrar el check-in. Intenta de nuevo.'),
+                            backgroundColor: Colors.red[700]));
+                        }
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: RDSColor.green,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14))),
+                    child: procesandoLocal
+                      ? const SizedBox(height: 20, width: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                      : const Text('Validar código',
+                          style: TextStyle(fontSize: 16,
+                            fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _verificarGPS() async {
@@ -28621,6 +29509,11 @@ class _SushiFighterDetalleScreenState
       }
       if (perm == LocationPermission.denied ||
           perm == LocationPermission.deniedForever) {
+        unawaited(RuteroAnalytics.checkinFallido(
+          circuitoId: widget.circuito.id,
+          paradaId: f.id,
+          motivo: 'permiso_denegado',
+        ));
         if (!mounted) return;
         setState(() {
           _gpsVerificando = false;
@@ -28648,24 +29541,68 @@ class _SushiFighterDetalleScreenState
           _gpsUltimaLng = pos.longitude;
         });
       } else {
+        unawaited(RuteroAnalytics.checkinFallido(
+          circuitoId: widget.circuito.id,
+          paradaId: f.id,
+          motivo: 'distancia',
+        ));
         final distTxt = distM >= 1000
           ? '${(distM / 1000).toStringAsFixed(1)} km'
           : '${distM.round()} m';
         setState(() {
           _gpsVerificando = false;
           _gpsMensaje = 'Estás a $distTxt del restaurante · acércate más';
+          if (f.codigoFallback.isNotEmpty) _fallbackIntentado = true;
         });
       }
     } catch (_) {
+      unawaited(RuteroAnalytics.checkinFallido(
+        circuitoId: widget.circuito.id,
+        paradaId: f.id,
+        motivo: 'gps_error',
+      ));
       if (!mounted) return;
       setState(() {
         _gpsVerificando = false;
         _gpsMensaje = 'No se pudo obtener GPS · intenta de nuevo';
+        if (f.codigoFallback.isNotEmpty) _fallbackIntentado = true;
       });
     }
   }
 
-  Future<void> _tomarFoto() async {
+  /// Toma foto de la FACTURA — sin marca de agua, solo captura rápida.
+  /// Obligatoria para habilitar la participación en el sorteo.
+  Future<void> _tomarFotoFactura() async {
+    try {
+      await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+      final picker = ImagePicker();
+      final raw = await picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 80, maxWidth: 1080, maxHeight: 1920,
+        preferredCameraDevice: CameraDevice.rear);
+      await SystemChrome.setPreferredOrientations([
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight]);
+      if (raw == null || !mounted) return;
+      setState(() => _fotoFactura = File(raw.path));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          backgroundColor: Color(0xFF1A6B2F),
+          duration: Duration(seconds: 2),
+          content: Text('🧾 Factura capturada · consumo verificado',
+            style: TextStyle(color: Colors.white, fontSize: 13))));
+      }
+    } catch (_) {
+      await SystemChrome.setPreferredOrientations([
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight]);
+    }
+  }
+
+  /// Toma foto del PLATO — con marca de agua arcade, opcional (+XP).
+  Future<void> _tomarFotoPlato() async {
     try {
       await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
       final picker = ImagePicker();
@@ -28679,7 +29616,6 @@ class _SushiFighterDetalleScreenState
         DeviceOrientation.landscapeRight]);
       if (raw == null || !mounted) return;
 
-      // Mostrar snack de procesamiento mientras se aplica la marca de agua
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           backgroundColor: Color(0xFF1A1A2E),
@@ -28698,7 +29634,7 @@ class _SushiFighterDetalleScreenState
 
       if (mounted) {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        setState(() => _foto = compuesta ?? File(raw.path));
+        setState(() => _fotoPlato = compuesta ?? File(raw.path));
       }
     } catch (_) {
       await SystemChrome.setPreferredOrientations([
@@ -28852,7 +29788,7 @@ class _SushiFighterDetalleScreenState
   }
 
   Future<void> _compartir() async {
-    final foto = _foto;
+    final foto = _fotoPlato;
     if (foto == null || !mounted) return;
     final tags = _hashtagsPorContexto('sushi', restaurante: f.restaurante, barrio: f.barrio);
     final texto = [
@@ -28939,12 +29875,13 @@ class _SushiFighterDetalleScreenState
         duration: const Duration(seconds: 3)));
       return;
     }
-    if (!kModoDemo && !_palabraValida) {
+    if (!kModoDemo && _fotoFactura == null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         backgroundColor: _ArcC.red,
-        content: Text('🔑 PASO 2: ingresa el código del restaurante',
+        content: Text('🧾 PASO 2: toma foto de tu factura para confirmar el consumo',
           style: _pxS(6, _ArcC.gold)),
         duration: const Duration(seconds: 3)));
+      await _tomarFotoFactura();
       return;
     }
     if (_starP == 0 || _starS == 0 || _starO == 0) {
@@ -28955,37 +29892,37 @@ class _SushiFighterDetalleScreenState
         duration: const Duration(seconds: 2)));
       return;
     }
-    if (!kModoDemo && _foto == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        backgroundColor: _ArcC.red,
-        content: Text('📸 PASO 4: capturá tu experiencia en el lugar · +100 XP',
-          style: _pxS(6, _ArcC.gold)),
-        duration: const Duration(seconds: 2)));
-      await _tomarFoto();
-      return;
-    }
     setState(() => _votoEnviado = true);
 
     try {
-      // ── 1. Subir foto a Storage ──────────────────────────────────────────
-      // Sube la foto CON marca de agua (_foto ya viene de _componerFotoSushi)
-      String? fotoVotoUrl;    // ruta en votos_sushi/ (para la CF)
-      String? fotoPerfilUrl;  // ruta en fotos_usuarios/ (para Mis Fotos)
+      // ── 1. Subir fotos a Storage ─────────────────────────────────────────
+      String? fotoFacturaUrl; // factura — obligatoria (en facturas_sushi/)
+      String? fotoPlatoUrl;   // plato   — opcional (en votos_sushi/)
+      String? fotoPerfilUrl;  // plato   — copia en fotos_usuarios/ (Mis Fotos)
       final userId = FirebaseAuth.instance.currentUser?.uid ?? 'anon';
       try {
         final ts = DateTime.now().millisecondsSinceEpoch;
-        // Subir a votos_sushi/ para la CF
-        final refVoto = FirebaseStorage.instance
-            .ref('votos_sushi/${f.id}/${userId}_$ts.jpg');
-        await refVoto.putFile(_foto!);
-        fotoVotoUrl = await refVoto.getDownloadURL();
-        // Subir también a fotos_usuarios/ para que aparezca en Mis Fotos
-        final refPerfil = FirebaseStorage.instance
-            .ref('fotos_usuarios/$userId/sushi_$ts.jpg');
-        await refPerfil.putFile(_foto!);
-        fotoPerfilUrl = await refPerfil.getDownloadURL();
+        // Siempre subir la factura (obligatoria)
+        if (_fotoFactura != null) {
+          final refFactura = FirebaseStorage.instance
+              .ref('facturas_sushi/${f.id}/${userId}_$ts.jpg');
+          await refFactura.putFile(_fotoFactura!);
+          fotoFacturaUrl = await refFactura.getDownloadURL();
+        }
+        // Subir foto del plato solo si el usuario la tomó (opcional)
+        if (_fotoPlato != null) {
+          final refVoto = FirebaseStorage.instance
+              .ref('votos_sushi/${f.id}/${userId}_$ts.jpg');
+          await refVoto.putFile(_fotoPlato!);
+          fotoPlatoUrl = await refVoto.getDownloadURL();
+          // Copia en fotos_usuarios/ para Mis Fotos
+          final refPerfil = FirebaseStorage.instance
+              .ref('fotos_usuarios/$userId/sushi_$ts.jpg');
+          await refPerfil.putFile(_fotoPlato!);
+          fotoPerfilUrl = await refPerfil.getDownloadURL();
+        }
       } catch (e) {
-        debugPrint('⚠️ Error subiendo foto de voto: $e');
+        debugPrint('⚠️ Error subiendo fotos de voto: $e');
       }
 
       // ── 2. Llamar Cloud Function votarSushi ──────────────────────────────
@@ -28997,7 +29934,6 @@ class _SushiFighterDetalleScreenState
       final result = await callable.call({
         'restauranteId': f.id,
         'paradaId':      f.id,   // ← mismo ID: la parada ES el restaurante en sushi
-        'palabraSecreta': _palabraIngresada,
         'calificacion': {
           'presentacion': _starP,
           'sabor': _starS,
@@ -29005,8 +29941,11 @@ class _SushiFighterDetalleScreenState
         },
         'gpsLat': _gpsUltimaLat,
         'gpsLng': _gpsUltimaLng,
-        'fotoVotoUrl': fotoVotoUrl ?? '',
+        'fotoFacturaUrl': fotoFacturaUrl ?? '',
+        'fotoVotoUrl': fotoPlatoUrl ?? '',
         if (kModoDemo || esAdmin) 'esDemo': true,
+        if (_celularCtrl.text.trim().isNotEmpty)
+          'celular': _celularCtrl.text.trim(),
       });
 
       if (!mounted) return;
@@ -29026,12 +29965,6 @@ class _SushiFighterDetalleScreenState
           'Solo se permite un voto por restaurante. Tu voto anterior sigue contando.');
         return;
       }
-      if (codigo == 'PALABRA_INVALIDA') {
-        setState(() => _votoEnviado = false);
-        _mostrarError('🔑 CÓDIGO INCORRECTO',
-          'El código del restaurante no coincide. Pídelo nuevamente al equipo del restaurante.');
-        return;
-      }
       if (codigo == 'GPS_REQUERIDO') {
         setState(() => _votoEnviado = false);
         _mostrarError('📍 GPS REQUERIDO',
@@ -29047,11 +29980,10 @@ class _SushiFighterDetalleScreenState
         return;
       }
 
-      // ── 3. Registrar foto en colección fotos (para MisFotosScreen) ─────────
-      // Usa fotoPerfilUrl (fotos_usuarios/) para que Mis Fotos la muestre
-      // La foto ya tiene marca de agua (viene de _componerFotoSushi)
+      // ── 3. Registrar foto del plato en colección fotos (para MisFotosScreen) ─
+      // Solo registra si el usuario tomó foto del plato (opcional)
       final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid != null && _foto != null) {
+      if (uid != null && _fotoPlato != null) {
         FirebaseFirestore.instance
           .collection('usuarios').doc(uid).collection('fotos')
           .add({
@@ -29061,8 +29993,8 @@ class _SushiFighterDetalleScreenState
             'rutaEmoji':  '🍣',
             'acento':     const Color(0xFF00FFDD).value,
             'fecha':      FieldValue.serverTimestamp(),
-            'localPath':  _foto!.path,
-            'storageUrl': fotoPerfilUrl ?? fotoVotoUrl ?? '',
+            'localPath':  _fotoPlato!.path,
+            'storageUrl': fotoPerfilUrl ?? fotoPlatoUrl ?? '',
           }).catchError((e) => debugPrint('⚠️ fotos sushi Firestore: $e'));
       }
 
@@ -29143,6 +30075,19 @@ class _SushiFighterDetalleScreenState
           const SizedBox(height: 10),
           Text('Tu opinión cuenta en la\nBatalla de Sushi MDE 2027',
             style: _pxS(5.5, _ArcC.fg2), textAlign: TextAlign.center),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: _ArcC.bg2,
+              border: Border.all(color: _ArcC.cyan.withOpacity(0.5))),
+            child: Column(children: [
+              Text('🎲 QUEDASTE INSCRITO EN EL SORTEO',
+                style: _pxS(5.5, _ArcC.cyan), textAlign: TextAlign.center),
+              const SizedBox(height: 4),
+              Text('Consola retro · Anchetas asiáticas · Bonos cortesía',
+                style: _pxS(4.5, _ArcC.fg3), textAlign: TextAlign.center),
+            ])),
           const SizedBox(height: 14),
           GestureDetector(
             onTap: () => Navigator.pop(ctx),
@@ -29190,9 +30135,10 @@ class _SushiFighterDetalleScreenState
   @override
   Widget build(BuildContext context) {
     final rank = widget.rank;
-    final fotoLista = kModoDemo || _foto != null;
+    final facturaLista = kModoDemo || _fotoFactura != null;
+    final fotoPlatoLista = kModoDemo || _fotoPlato != null; // opcional
     final calificacionLista = _starP > 0 && _starS > 0 && _starO > 0;
-    final votoListo = (kModoDemo || (_gpsConfirmado && _palabraValida)) && calificacionLista && fotoLista;
+    final votoListo = (kModoDemo || _gpsConfirmado) && facturaLista && calificacionLista;
 
     return Scaffold(
       backgroundColor: _ArcC.bg,
@@ -29544,26 +30490,26 @@ class _SushiFighterDetalleScreenState
                   active: !_gpsConfirmado,
                   done: _gpsConfirmado),
                 const SizedBox(height: 4),
-                _flujoStep(2, '🔑 CÓDIGO DEL COMBATE',
-                  _palabraValida
-                    ? '✅ Código válido · consumo verificado · +50 XP'
-                    : 'Pide el código al equipo del restaurante al momento de pagar',
-                  active: _gpsConfirmado && !_palabraValida,
-                  done: _palabraValida),
+                _flujoStep(2, '🧾 FOTO DE LA FACTURA',
+                  facturaLista
+                    ? '✅ Factura registrada · consumo confirmado · +50 XP'
+                    : 'Toma foto de tu factura — confirma que consumiste aquí',
+                  active: _gpsConfirmado && !facturaLista,
+                  done: facturaLista),
                 const SizedBox(height: 4),
                 _flujoStep(3, '⭐ CALIFICAR AL FIGHTER',
                   calificacionLista
                     ? '✅ Calificación enviada · +50 XP'
                     : 'Presentación · Sabor · Originalidad',
-                  active: _palabraValida && !calificacionLista,
+                  active: facturaLista && !calificacionLista,
                   done: calificacionLista),
                 const SizedBox(height: 4),
-                _flujoStep(4, '📸 CAPTURAR LA EXPERIENCIA',
-                  fotoLista
-                    ? '✅ Foto con marca de agua lista · +100 XP'
-                    : 'Foto del ambiente / lugar · se guarda en tu galería',
-                  active: calificacionLista && !fotoLista,
-                  done: fotoLista),
+                _flujoStep(4, '📸 FOTO DEL PLATO (OPCIONAL)',
+                  fotoPlatoLista
+                    ? '✅ Foto del plato lista · +100 XP'
+                    : 'Toma foto del plato y comparte · +100 XP extra',
+                  active: calificacionLista && !fotoPlatoLista,
+                  done: fotoPlatoLista),
                 const SizedBox(height: 4),
                 _flujoStep(5, '🏆 LANZAR VOTO',
                   votoListo
@@ -29617,13 +30563,30 @@ class _SushiFighterDetalleScreenState
                         border: Border.all(color: _ArcC.red.withOpacity(0.4))),
                       child: Text(_gpsMensaje!,
                         style: _pxS(5.5, _ArcC.red), textAlign: TextAlign.center)),
+                    // Fallback por código (Sushi)
+                    if (_fallbackIntentado && f.codigoFallback.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Center(
+                          child: TextButton(
+                            onPressed: _mostrarFallbackCodigo,
+                            child: Text(
+                              '¿Problemas con el GPS? Usa el código del lugar',
+                              style: TextStyle(
+                                color: RDSColor.gold, fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                decoration: TextDecoration.underline,
+                                decorationColor: RDSColor.gold)),
+                          ),
+                        ),
+                      ),
                   ],
                   const SizedBox(height: 10),
                   // Bloqueo visual pasos siguientes
                   Opacity(opacity: 0.25,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Container(height: 48, color: _ArcC.panel,
-                        child: Center(child: Text('🔑 PASO 2 · CÓDIGO DEL COMBATE', style: _pxS(6, _ArcC.fg3)))),
+                        child: Center(child: Text('🧾 PASO 2 · FOTO DE LA FACTURA', style: _pxS(6, _ArcC.fg3)))),
                       const SizedBox(height: 8),
                       _starRow('🎨 PRESENTACIÓN', 0, (_) {}),
                       const SizedBox(height: 10),
@@ -29632,7 +30595,7 @@ class _SushiFighterDetalleScreenState
                       _starRow('💡 ORIGINALIDAD', 0, (_) {}),
                       const SizedBox(height: 10),
                       Container(height: 60, color: _ArcC.panel,
-                        child: Center(child: Text('📸 FOTO DEL PLATO', style: _pxS(6, _ArcC.fg3)))),
+                        child: Center(child: Text('📸 FOTO DEL PLATO (OPCIONAL)', style: _pxS(6, _ArcC.fg3)))),
                     ])),
 
                 ] else ...[
@@ -29650,77 +30613,40 @@ class _SushiFighterDetalleScreenState
                       Text('✅ UBICACIÓN CONFIRMADA · +50 XP', style: _pxS(5.5, _ArcC.green)),
                     ])),
 
-                  // ── PASO 2: Código de consumo ──────────────────────────
-                  if (!_palabraValida) ...[
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0A0A1A),
-                        border: Border.all(color: _ArcC.gold.withOpacity(0.6), width: 2)),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          const Text('🔑', style: TextStyle(fontSize: 20)),
-                          const SizedBox(width: 8),
-                          Text('PASO 2 · CÓDIGO DEL COMBATE', style: _pxS(6.5, _ArcC.gold)),
-                        ]),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Al momento de pagar tu pedido, pide el código secreto al equipo del restaurante. '
-                          'Este código confirma que eres un jurado real de la batalla 🍣⚔',
-                          style: const TextStyle(fontSize: 13, color: _ArcC.fg2,
-                            decoration: TextDecoration.none, height: 1.5)),
-                        const SizedBox(height: 12),
-                        Row(children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _palabraCtrl,
-                              textCapitalization: TextCapitalization.characters,
-                              style: const TextStyle(
-                                fontFamily: 'PressStart2P',
-                                fontSize: 13, color: _ArcC.gold,
-                                decoration: TextDecoration.none),
-                              decoration: InputDecoration(
-                                hintText: 'INGRESA EL CÓDIGO',
-                                hintStyle: const TextStyle(
-                                  fontFamily: 'PressStart2P',
-                                  fontSize: 10, color: _ArcC.fg3),
-                                filled: true,
-                                fillColor: _ArcC.bg2,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.zero,
-                                  borderSide: BorderSide(color: _ArcC.gold.withOpacity(0.4))),
-                                focusedBorder: const OutlineInputBorder(
-                                  borderRadius: BorderRadius.zero,
-                                  borderSide: BorderSide(color: _ArcC.gold, width: 2)),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 14)),
-                              onChanged: (v) => setState(() => _palabraIngresada = v),
-                              onSubmitted: (_) => _verificarPalabra(),
-                            )),
-                          const SizedBox(width: 8),
-                          GestureDetector(
-                            onTap: _palabraVerificando ? null : _verificarPalabra,
-                            child: Container(
-                              height: 52, width: 52,
-                              color: _ArcC.gold,
-                              child: _palabraVerificando
-                                ? const Center(child: SizedBox(width: 20, height: 20,
-                                    child: CircularProgressIndicator(
-                                      color: Colors.black, strokeWidth: 2)))
-                                : const Icon(Icons.check_rounded,
-                                    color: Colors.black, size: 26))),
-                        ]),
-                        if (_palabraMensaje != null && _palabraMensaje!.isNotEmpty) ...[
+                  // ── PASO 2: Foto de la factura ──────────────────────────
+                  if (!facturaLista) ...[
+                    GestureDetector(
+                      onTap: _tomarFotoFactura,
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0A0A1A),
+                          border: Border.all(color: _ArcC.gold.withOpacity(0.6), width: 2)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            const Text('🧾', style: TextStyle(fontSize: 20)),
+                            const SizedBox(width: 8),
+                            Text('PASO 2 · FOTO DE LA FACTURA', style: _pxS(6.5, _ArcC.gold)),
+                          ]),
                           const SizedBox(height: 8),
+                          Text(
+                            'Toma foto de tu factura o tiquete de pago — confirma que consumiste '
+                            'en este restaurante y te habilita para participar en el sorteo 🧾🍣',
+                            style: const TextStyle(fontSize: 13, color: _ArcC.fg2,
+                              decoration: TextDecoration.none, height: 1.5)),
+                          const SizedBox(height: 12),
                           Container(
-                            padding: const EdgeInsets.all(10),
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
                             decoration: BoxDecoration(
-                              color: _ArcC.red.withOpacity(0.1),
-                              border: Border.all(color: _ArcC.red.withOpacity(0.5))),
-                            child: Text(_palabraMensaje!,
-                              style: _pxS(5.5, _ArcC.red), textAlign: TextAlign.center)),
-                        ],
-                      ])),
+                              color: _ArcC.gold.withOpacity(0.08),
+                              border: Border.all(color: _ArcC.gold, width: 1.5)),
+                            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              const Icon(Icons.camera_alt_rounded, color: _ArcC.gold, size: 18),
+                              const SizedBox(width: 10),
+                              Text('📷 TOMAR FOTO DE LA FACTURA', style: _pxS(6, _ArcC.gold)),
+                            ])),
+                        ]))),
                     const SizedBox(height: 10),
                     // Pasos siguientes bloqueados visualmente
                     Opacity(opacity: 0.25,
@@ -29732,10 +30658,10 @@ class _SushiFighterDetalleScreenState
                         _starRow('💡 ORIGINALIDAD', 0, (_) {}),
                         const SizedBox(height: 10),
                         Container(height: 60, color: _ArcC.panel,
-                          child: Center(child: Text('📸 FOTO DEL PLATO', style: _pxS(6, _ArcC.fg3)))),
+                          child: Center(child: Text('📸 FOTO DEL PLATO (OPCIONAL)', style: _pxS(6, _ArcC.fg3)))),
                       ])),
                   ] else ...[
-                    // ── Código OK badge ──────────────────────────────────
+                    // ── Factura OK badge ──────────────────────────────────
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -29744,9 +30670,9 @@ class _SushiFighterDetalleScreenState
                         color: _ArcC.gold.withOpacity(0.08),
                         border: Border.all(color: _ArcC.gold, width: 1.5)),
                       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        const Text('🔑', style: TextStyle(fontSize: 14)),
+                        const Text('🧾', style: TextStyle(fontSize: 14)),
                         const SizedBox(width: 8),
-                        Text('✅ CÓDIGO VALIDADO · consumo confirmado · +50 XP',
+                        Text('✅ FACTURA REGISTRADA · consumo confirmado · +50 XP',
                           style: _pxS(5.5, _ArcC.gold)),
                       ])),
 
@@ -29757,38 +30683,39 @@ class _SushiFighterDetalleScreenState
                     const SizedBox(height: 10),
                     _starRow('💡 ORIGINALIDAD', _starO, (v) => setState(() => _starO = v)),
                     const SizedBox(height: 14),
-                    // ── PASO 4: Foto ──────────────────────────────────────
+
+                    // ── PASO 4: Foto del plato (OPCIONAL) ─────────────────
                     GestureDetector(
-                      onTap: _tomarFoto,
+                      onTap: _tomarFotoPlato,
                       child: Container(
                         width: double.infinity,
                         height: 90,
                         decoration: BoxDecoration(
-                          color: fotoLista ? _ArcC.green.withOpacity(0.1) : _ArcC.panel,
+                          color: fotoPlatoLista ? _ArcC.green.withOpacity(0.1) : _ArcC.panel,
                           border: Border.all(
-                            color: fotoLista ? _ArcC.green : _ArcC.cyan, width: 2)),
-                        child: fotoLista
+                            color: fotoPlatoLista ? _ArcC.green : _ArcC.cyan, width: 2)),
+                        child: fotoPlatoLista
                           ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              if (_foto != null) ClipRRect(
+                              if (_fotoPlato != null) ClipRRect(
                                 borderRadius: BorderRadius.circular(2),
-                                child: Image.file(_foto!,
+                                child: Image.file(_fotoPlato!,
                                   width: 70, height: 70, fit: BoxFit.cover)),
                               const SizedBox(width: 10),
                               Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                Text('✅ EXPERIENCIA CAPTURADA', style: _pxS(6, _ArcC.green)),
+                                Text('✅ FOTO DEL PLATO LISTA', style: _pxS(6, _ArcC.green)),
                                 Text('+100 XP · toca para retomar',
                                   style: _pxS(4.5, _ArcC.fg2)),
                               ]),
                             ])
                           : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              Text('📸 CAPTURÁ TU EXPERIENCIA', style: _pxS(6, _ArcC.cyan)),
+                              Text('📸 FOTO DEL PLATO · OPCIONAL', style: _pxS(6, _ArcC.cyan)),
                               const SizedBox(height: 4),
-                              Text('ambiente · lugar · momento · +100 XP',
+                              Text('comparte tu experiencia · +100 XP extra',
                                 style: const TextStyle(fontSize: 10, color: _ArcC.fg2,
                                   decoration: TextDecoration.none)),
                             ]))),
-                    // Botón compartir
-                    if (fotoLista) ...[
+                    // Botón compartir — solo visible si hay foto del plato
+                    if (fotoPlatoLista) ...[
                       const SizedBox(height: 8),
                       GestureDetector(
                         onTap: _compartir,
@@ -29804,9 +30731,50 @@ class _SushiFighterDetalleScreenState
                             Text('COMPARTIR EN REDES · +50 XP', style: _pxS(5.5, _ArcC.cyan)),
                           ]))),
                     ],
-                  ],  // end else _palabraValida
+                  ],  // end else facturaLista
                 ], // end else _gpsConfirmado
                 const SizedBox(height: 10),
+                // ── Celular opcional ─────────────────────────────────────────
+                Container(
+                  margin: const EdgeInsets.fromLTRB(0, 0, 0, 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: _ArcC.panel,
+                    border: Border.all(color: _ArcC.cyan.withOpacity(0.35))),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Text('📞 CELULAR', style: _pxS(6, _ArcC.cyan)),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        color: _ArcC.bg2,
+                        child: Text('OPCIONAL', style: _pxS(4.5, _ArcC.fg3))),
+                    ]),
+                    const SizedBox(height: 6),
+                    Text('Si ganas te avisamos por aquí',
+                      style: _pxS(4.5, _ArcC.fg3)),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _celularCtrl,
+                      keyboardType: TextInputType.phone,
+                      style: _pxS(7, _ArcC.fg),
+                      cursorColor: _ArcC.cyan,
+                      decoration: InputDecoration(
+                        hintText: '300 000 0000',
+                        hintStyle: _pxS(7, _ArcC.fg3),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                        filled: true,
+                        fillColor: _ArcC.bg2,
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.zero,
+                          borderSide: BorderSide(
+                            color: _ArcC.cyan.withOpacity(0.3))),
+                        focusedBorder: const OutlineInputBorder(
+                          borderRadius: BorderRadius.zero,
+                          borderSide: BorderSide(color: _ArcC.cyan, width: 1.5)))),
+                  ])),
                 // Botón votar — siempre visible, bloqueado hasta completar todo
                 GestureDetector(
                   onTap: votoListo && !_votoEnviado ? _votar : null,
@@ -31329,6 +32297,9 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
   bool _dentroDelRadio = false;
   String? _gpsErrorMsg; // mensaje de error GPS para Rock (null = sin intento)
   Position? _posActual;
+  // Fallback por código cuando el GPS falla
+  bool _fallbackIntentado = false; // true → mostrar enlace "¿Problemas con GPS?"
+  final _fallbackCodigoCtrl = TextEditingController();
   final _keywordCtrl = TextEditingController();
   String? _errorKeyword;
   // Keyword semanal dinámica — cargada desde Firestore
@@ -31378,6 +32349,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
   void initState() {
     super.initState();
     _checkinHecho = widget.visitada;
+    unawaited(RuteroAnalytics.pantallaVista('parada_${widget.parada.id}'));
     _verificarGPS();
     _cargarKeywordSemana();
     if (_checkinHecho) _verificarTrivia();
@@ -31767,6 +32739,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
   @override
   void dispose() {
     _keywordCtrl.dispose();
+    _fallbackCodigoCtrl.dispose();
     _pageCtrl.dispose();
     super.dispose();
   }
@@ -31807,6 +32780,11 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
     try {
       bool servicioActivo = await Geolocator.isLocationServiceEnabled();
       if (!servicioActivo) {
+        unawaited(RuteroAnalytics.checkinFallido(
+          circuitoId: widget.circuito.id,
+          paradaId: widget.parada.id,
+          motivo: 'servicio_inactivo',
+        ));
         if (mounted) setState(() {
           _procesando = false;
           if (esRock) _gpsErrorMsg = t(
@@ -31821,6 +32799,11 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
       }
       if (perm == LocationPermission.denied ||
           perm == LocationPermission.deniedForever) {
+        unawaited(RuteroAnalytics.checkinFallido(
+          circuitoId: widget.circuito.id,
+          paradaId: widget.parada.id,
+          motivo: 'permiso_denegado',
+        ));
         if (mounted) setState(() {
           _procesando = false;
           if (esRock) _gpsErrorMsg = t(
@@ -31835,6 +32818,13 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
           pos.latitude, pos.longitude,
           widget.parada.lat, widget.parada.lng);
       final dentro = kModoDemo || dist <= widget.parada.radioMetros;
+      if (!dentro) {
+        unawaited(RuteroAnalytics.checkinFallido(
+          circuitoId: widget.circuito.id,
+          paradaId: widget.parada.id,
+          motivo: 'distancia',
+        ));
+      }
       if (mounted) setState(() {
         _posActual = pos;
         _procesando = false;
@@ -31842,6 +32832,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
         if (esRock) {
           if (dentro) {
             _gpsErrorMsg = null; // limpia error al confirmar
+            _fallbackIntentado = false; // ya no se necesita fallback
           } else {
             final distTxt = dist >= 1000
                 ? '${(dist / 1000).toStringAsFixed(1)} km'
@@ -31849,15 +32840,29 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
             _gpsErrorMsg = t(
               '📡 Estás a $distTxt del bar · Acércate más',
               '📡 You are $distTxt away · Get closer');
+            // Después de 1+ intento fallido, mostrar opción de fallback
+            if (p.codigoFallback.isNotEmpty) _fallbackIntentado = true;
           }
         }
       });
     } catch (e) {
+      unawaited(RuteroAnalytics.checkinFallido(
+        circuitoId: widget.circuito.id,
+        paradaId: widget.parada.id,
+        motivo: 'gps_error',
+      ));
       if (mounted) setState(() {
         _procesando = false;
-        if (esRock) _gpsErrorMsg = t(
-          '⚠️ Error al obtener ubicación · Intenta de nuevo',
-          '⚠️ Location error · Try again');
+        if (esRock) {
+          _gpsErrorMsg = t(
+            '⚠️ Error al obtener ubicación · Intenta de nuevo',
+            '⚠️ Location error · Try again');
+          // Después de un fallo técnico, mostrar opción de fallback
+          if (p.codigoFallback.isNotEmpty) _fallbackIntentado = true;
+        } else {
+          // Circuito clásico (Sushi, Museos, etc.)
+          if (p.codigoFallback.isNotEmpty) _fallbackIntentado = true;
+        }
       });
     }
   }
@@ -31882,6 +32887,126 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
       latUsuario: lat, lngUsuario: lng,
       metodo: kModoDemo ? 'demo' : 'gps');
     if (mounted) setState(() { _procesando = false; if (ok) { _checkinHecho = true; _onCheckinExitoso(); } });
+  }
+
+  /// Muestra un bottom-sheet para validar el código de fallback (4 dígitos).
+  /// El operador del lugar conoce el código desde Firebase Console.
+  /// Se usa solo cuando el GPS falla y la parada tiene `codigoFallback` configurado.
+  Future<void> _mostrarFallbackCodigo() async {
+    _fallbackCodigoCtrl.clear();
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: RDSColor.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) {
+        String? errorLocal;
+        bool procesandoLocal = false;
+        return StatefulBuilder(
+          builder: (ctx2, setLocal) => Padding(
+            padding: EdgeInsets.only(
+              left: 24, right: 24, top: 24,
+              bottom: MediaQuery.of(ctx2).viewInsets.bottom + 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  const Text('🔐', style: TextStyle(fontSize: 28)),
+                  const SizedBox(width: 10),
+                  Text(t('Código del lugar', 'Venue code'),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700,
+                      color: RDSColor.textPrimary)),
+                ]),
+                const SizedBox(height: 8),
+                Text(
+                  t('Pídele al staff el código de 4 dígitos y escríbelo abajo.',
+                    'Ask the staff for the 4-digit code and enter it below.'),
+                  style: TextStyle(fontSize: 14, color: RDSColor.textMuted)),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: _fallbackCodigoCtrl,
+                  keyboardType: TextInputType.number,
+                  maxLength: 4,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800,
+                    letterSpacing: 12),
+                  decoration: InputDecoration(
+                    hintText: '• • • •',
+                    counterText: '',
+                    errorText: errorLocal,
+                    filled: true,
+                    fillColor: RDSColor.card,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: procesandoLocal ? null : () async {
+                      final codigo = _fallbackCodigoCtrl.text.trim();
+                      if (codigo.length < 4) {
+                        setLocal(() => errorLocal =
+                          t('Ingresa los 4 dígitos', 'Enter 4 digits'));
+                        return;
+                      }
+                      if (codigo != p.codigoFallback) {
+                        setLocal(() => errorLocal =
+                          t('Código incorrecto · Pídelo de nuevo al staff',
+                            'Wrong code · Ask staff again'));
+                        return;
+                      }
+                      setLocal(() { errorLocal = null; procesandoLocal = true; });
+                      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+                      if (uid.isEmpty) { Navigator.pop(ctx2); return; }
+                      final ok = await PasaportesService.registrarCheckIn(
+                        uid: uid,
+                        circuitoId: widget.circuito.id,
+                        paradaId: widget.parada.id,
+                        esConsumo: false,
+                        latUsuario: p.lat, // coords del lugar como referencia
+                        lngUsuario: p.lng,
+                        metodo: 'fallback_codigo');
+                      if (mounted) {
+                        Navigator.pop(ctx2);
+                        setState(() {
+                          procesandoLocal = false;
+                          if (ok) { _checkinHecho = true; _onCheckinExitoso(); }
+                        });
+                        if (!ok) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text(t(
+                              '⚠️ No se pudo registrar el check-in. Intenta de nuevo.',
+                              '⚠️ Could not register check-in. Try again.')),
+                            backgroundColor: Colors.red[700]));
+                        }
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: RDSColor.green,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14))),
+                    child: procesandoLocal
+                      ? const SizedBox(height: 20, width: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                      : Text(t('Validar código', 'Validate code'),
+                          style: const TextStyle(fontSize: 16,
+                            fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _abrirQRScanner() async {
@@ -32271,6 +33396,13 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
         });
 
         if (!mounted) return;
+        // Analytics: circuito completado
+        unawaited(RuteroAnalytics.circuitoCompletado(
+          circuitoId: c.id,
+          nombre: c.nombre,
+          paradasTotal: visitadas,
+          diasTranscurridos: 0, // no calculamos días aquí; 0 = desconocido
+        ));
         _mostrarCelebracionCircuito();
       }
     } catch (e) {
@@ -32746,7 +33878,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
               if (_gpsErrorMsg != null) ...[
                 Container(
                   width: double.infinity,
-                  margin: const EdgeInsets.only(bottom: 10),
+                  margin: const EdgeInsets.only(bottom: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
                     color: Colors.red.withOpacity(0.1),
@@ -32756,6 +33888,25 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                     style: const TextStyle(color: Colors.redAccent,
                       fontSize: 12, fontWeight: FontWeight.w600),
                     textAlign: TextAlign.center)),
+                // Fallback por código: aparece si la parada tiene código configurado
+                if (_fallbackIntentado && p.codigoFallback.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Center(
+                      child: TextButton(
+                        onPressed: _mostrarFallbackCodigo,
+                        child: Text(
+                          t('¿Problemas con el GPS? Usa el código del lugar',
+                            'GPS not working? Use the venue code'),
+                          style: TextStyle(
+                            color: RDSColor.gold,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            decoration: TextDecoration.underline,
+                            decorationColor: RDSColor.gold)),
+                      ),
+                    ),
+                  ),
               ],
               // Pasos siguientes bloqueados visualmente
               Opacity(
