@@ -303,12 +303,25 @@ void main() async {
       persistenceEnabled: true,
       cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
     );
-    // App Check: solo en release (debug usa placeholder automático)
+    // App Check: solo en release — timeout para evitar freeze en TestFlight/iOS
+    // AppleProvider.deviceCheck bloqueaba indefinidamente en TestFlight (build 33).
+    // appAttestWithDeviceCheckFallback usa App Attest (iOS 14+, funciona en TestFlight)
+    // y cae a deviceCheck solo en dispositivos muy antiguos. El timeout de 8s garantiza
+    // que runApp() siempre se ejecute aunque la attestation falle o tarde.
     if (!kDebugMode) {
-      await FirebaseAppCheck.instance.activate(
-        androidProvider: AndroidProvider.playIntegrity,
-        appleProvider: AppleProvider.deviceCheck,
-      );
+      try {
+        await FirebaseAppCheck.instance.activate(
+          androidProvider: AndroidProvider.playIntegrity,
+          appleProvider: AppleProvider.appAttestWithDeviceCheckFallback,
+        ).timeout(
+          const Duration(seconds: 8),
+          onTimeout: () {
+            debugPrint('⚠️ FirebaseAppCheck.activate timeout — continuando sin AppCheck');
+          },
+        );
+      } catch (e) {
+        debugPrint('⚠️ FirebaseAppCheck.activate falló: $e — continuando');
+      }
     }
     await cargarModoDemo();
     await cargarIdiomaGuardado();
