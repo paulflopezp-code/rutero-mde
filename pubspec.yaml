@@ -1,7 +1,7 @@
-name: rutero_mde
+﻿name: rutero_mde
 description: "A new Flutter project."
 publish_to: 'none'
-version: 1.0.26+38
+version: 1.0.26+39
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -10,11 +10,11 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  # ─── Google Maps — versión 2.15.x corrige SecurityException en Android 15 ───
+  # â”€â”€â”€ Google Maps â€” versiÃ³n 2.15.x corrige SecurityException en Android 15 â”€â”€â”€
   google_maps_flutter: ^2.10.0
   google_maps_flutter_android: 2.14.0
   google_maps_flutter_platform_interface: ^2.10.0
-  # ────────────────────────────────────────────────────────────────────────────
+  # â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   geolocator: ^13.0.2
   permission_handler: ^11.3.1
   qr_flutter: ^4.1.0
@@ -29,7 +29,7 @@ dependencies:
   path_provider: ^2.1.2
   firebase_app_check: ^0.3.1+4
   firebase_messaging: ^15.1.3
-  firebase_analytics: ^11.3.3  # Ítem 3 — eventos de telemetría (circuito, check-in, planner)
+  firebase_analytics: ^11.3.3  # Ãtem 3 â€” eventos de telemetrÃ­a (circuito, check-in, planner)
   audioplayers: ^6.1.0
   shared_preferences: ^2.3.2
   url_launcher: ^6.3.1
@@ -38,7 +38,7 @@ dependencies:
   crypto: ^3.0.3
   http: ^1.2.1
   gal: ^1.3.0
-  material_symbols_icons: ^4.2799.0  # Fase 2 Design System — BottomNav, chips, acciones
+  material_symbols_icons: ^4.2799.0  # Fase 2 Design System â€” BottomNav, chips, acciones
   mobile_scanner: ^7.5.0
 
 dev_dependencies:
@@ -97,3 +97,4 @@ flutter:
     - family: PressStart2P
       fonts:
         - asset: assets/fonts/PressStart2P-Regular.ttf
+
