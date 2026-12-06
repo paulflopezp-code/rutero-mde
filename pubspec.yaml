@@ -1,7 +1,7 @@
 ﻿name: rutero_mde
 description: "A new Flutter project."
 publish_to: 'none'
-version: 1.0.26+35
+version: 1.0.26+36
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -97,4 +97,5 @@ flutter:
     - family: PressStart2P
       fonts:
         - asset: assets/fonts/PressStart2P-Regular.ttf
+
 
