@@ -17,7 +17,10 @@ const Map<String, Map<String, dynamic>> kTemporadaPorRuta = {
 
 /// Rutas pausadas por nombre
 const Set<String> kRutasPausadas = {
-  'NOCHE EN EL POBLADO', // pausada — sin contenido validado
+  'NOCHE EN EL POBLADO',    // pausada — sin contenido validado
+  'ESTACIONES ENCICLA',     // pausada — sin sitios ni contenido validado
+  'RETRO PROVENZA',         // pausada — sin sitios ni contenido validado
+  'FINCAS SILLETERAS',      // temporada — solo visible jul-ago (Feria de las Flores)
 };
 
 

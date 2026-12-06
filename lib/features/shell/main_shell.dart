@@ -10,6 +10,15 @@
 //    _MenuOpcion
 //    _RDSFab
 //    _RDSMenuOpcion
+//
+//  FIX build-40 (6-dic-2026):
+//    - Eliminado StreamBuilder(authStateChanges) del body — era inútil
+//      (authSnap nunca se usaba) y causaba reconstrucción de Navigators
+//      con GlobalKey en cada cambio de auth, destruyendo el estado de nav.
+//    - Agregado listener de authStateChanges en initState para redirigir
+//      a LangSelectScreen cuando el usuario hace sign-out / cambia cuenta.
+//      Esto elimina el subrayado amarillo y el texto corrompido al cambiar
+//      de sesión (iCloud ↔ Gmail).
 // ════════════════════════════════════════════════════════════════════════════
 
 import 'dart:async';
@@ -19,6 +28,7 @@ import 'package:flutter/services.dart';
 import '../../core/constants.dart';
 import '../../design_system_rutero.dart';
 import '../../services/rutas_service.dart';
+import '../auth/auth_screens.dart' show LangSelectScreen;
 import '../feria/feria_screen.dart' show FeriaScreen;
 import '../home/colaboradores_screen.dart' show EmergenciaScreen, SOSConfigScreen;
 import '../home/home_screen.dart' show HomeBody;
@@ -42,6 +52,9 @@ class _MainShellState extends State<MainShell> {
     GlobalKey<NavigatorState>(),
   ];
 
+  // FIX build-40: listener de auth para detectar sign-out
+  StreamSubscription<User?>? _authSub;
+
   void _onTabNotifier() {
     if (mounted) setState(() => _currentTab = tabNotifier.value);
   }
@@ -60,6 +73,25 @@ class _MainShellState extends State<MainShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       try { _restaurarRutaActiva(); } catch (e) {
         debugPrint('⚠️ postFrameCallback error: $e');
+      }
+    });
+
+    // FIX build-40: escuchar cambios de auth para redirigir al sign-out
+    // Se usa skip(1) para ignorar el estado inicial (usuario ya autenticado
+    // cuando llega aquí). Solo reacciona a cambios posteriores.
+    _authSub = FirebaseAuth.instance.authStateChanges().skip(1).listen((user) {
+      if (!mounted) return;
+      if (user == null) {
+        // Usuario hizo sign-out o cambió de cuenta — redirigir a login
+        Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+          PageRouteBuilder(
+            pageBuilder: (_, __, ___) => const LangSelectScreen(),
+            transitionsBuilder: (_, anim, __, child) =>
+                FadeTransition(opacity: anim, child: child),
+            transitionDuration: const Duration(milliseconds: 500),
+          ),
+          (_) => false,
+        );
       }
     });
   }
@@ -179,6 +211,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    _authSub?.cancel();           // FIX build-40: cancelar listener de auth
     tabNotifier.removeListener(_onTabNotifier);
     AudioManager().dispose();
     super.dispose();
@@ -195,18 +228,19 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    // FIX build-40: eliminado StreamBuilder(authStateChanges) — el auth se
+    // maneja en initState con un listener. El body ahora es estático y
+    // no recrea los Navigator widgets en cada cambio de auth.
     return ValueListenableBuilder<String>(
       valueListenable: langNotifier,
       builder: (context, lang, _) => WillPopScope(
         onWillPop: _onWillPop,
         child: Scaffold(
           resizeToAvoidBottomInset: false,
-          body: StreamBuilder(
-            stream: FirebaseAuth.instance.authStateChanges(),
-            builder: (context, authSnap) => ValueListenableBuilder<String>(
+          body: ValueListenableBuilder<String>(
             valueListenable: langNotifier,
             builder: (_, __, ___) {
-              // Durante pre-feria y feria (19 jul – 9 ago): Feria va primero
+              // Durante pre-feria y feria (19 jul — 9 ago): Feria va primero
               // Admin siempre ve Feria (feriaModuloActivo retorna true para admin)
               final feria = feriaModuloActivo;
               final screens = feria ? [
@@ -262,7 +296,6 @@ class _MainShellState extends State<MainShell> {
               return IndexedStack(index: _currentTab, children: screens);
             },
           ),
-          ),
           bottomNavigationBar: BottomNav(
             currentIndex: _currentTab,
             onTap: (i) => setState(() => _currentTab = i),
@@ -283,10 +316,10 @@ class _MainShellState extends State<MainShell> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────
+// ───────────────────────────────────────────────────────────────────────────
 //  🔊 AUDIO — Botón flotante discreto para control de música
 //  Estilo marca de agua: semitransparente, pequeño, no invasivo
-// ─────────────────────────────────────────────────────────────────────────
+// ───────────────────────────────────────────────────────────────────────────
 class _AudioFloatingButton extends StatefulWidget {
   const _AudioFloatingButton();
   @override
@@ -386,9 +419,9 @@ class _AudioFloatingButtonState extends State<_AudioFloatingButton> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────
+// ───────────────────────────────────────────────────────────────────────────
 //  🆘 SOS — Botón flotante discreto, visible en toda la navegación principal
-// ─────────────────────────────────────────────────────────────────────────
+// ───────────────────────────────────────────────────────────────────────────
 class _SOSFloatingButton extends StatelessWidget {
   const _SOSFloatingButton();
 
@@ -475,7 +508,7 @@ class _MenuOpcion extends StatelessWidget {
 //  Todos usan tokens RDS. Los widgets legacy se mantienen como aliases.
 // ════════════════════════════════════════════════════════════════════════════
 
-// ── FAB — Botón flotante SOS migrado ─────────────────────────────────────
+// ── FAB — Botón flotante SOS migrado ──────────────────────────────────────
 // _SOSFloatingButton sigue existiendo (arriba). Este wrapper aplica tokens
 // al decorado del botón y migra el emoji 🆘 → ícono RDSIcons.sos.
 // En Fase 3 reemplazar _SOSFloatingButton directamente.
@@ -509,7 +542,7 @@ class _RDSFab extends StatelessWidget {
           child: Icon(icon, color: Colors.white, size: size * 0.45)))));
 }
 
-// ── _MenuOpcion migrada ───────────────────────────────────────────────────
+// ── _MenuOpcion migrada ──────────────────────────────────────────────────
 // Reemplaza el emoji de ícono por IconData cuando se disponga.
 // Por ahora acepta ambos para migración gradual.
 class _RDSMenuOpcion extends StatelessWidget {

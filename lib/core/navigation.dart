@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 /// Navegación centralizada con animaciones del design system Rutero.
 class RuteroNav {
   static Future<T?> push<T>(BuildContext context, Widget screen) {
-    return Navigator.of(context).push<T>(PageRouteBuilder(
+    return Navigator.of(context, rootNavigator: false).push<T>(PageRouteBuilder(
       pageBuilder: (_, __, ___) => screen,
       transitionDuration: const Duration(milliseconds: 400),
       reverseTransitionDuration: const Duration(milliseconds: 300),
