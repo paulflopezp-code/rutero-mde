@@ -308,6 +308,7 @@ void main() async {
     // appAttestWithDeviceCheckFallback usa App Attest (iOS 14+, funciona en TestFlight)
     // y cae a deviceCheck solo en dispositivos muy antiguos. El timeout de 8s garantiza
     // que runApp() siempre se ejecute aunque la attestation falle o tarde.
+    debugPrint('🟡 main: iniciando AppCheck');
     if (!kDebugMode) {
       try {
         await FirebaseAppCheck.instance.activate(
@@ -323,10 +324,27 @@ void main() async {
         debugPrint('⚠️ FirebaseAppCheck.activate falló: $e — continuando');
       }
     }
-    await cargarModoDemo();
-    await cargarIdiomaGuardado();
-    await AudioManager().cargarPreferencias();
-    await SesionManager().cargarRutaActiva();
+    debugPrint('🟡 main: AppCheck OK — iniciando cargarModoDemo');
+    await cargarModoDemo()
+        .timeout(const Duration(seconds: 5), onTimeout: () {
+      debugPrint('⚠️ cargarModoDemo timeout');
+    });
+    debugPrint('🟡 main: cargarModoDemo OK — iniciando cargarIdiomaGuardado');
+    await cargarIdiomaGuardado()
+        .timeout(const Duration(seconds: 5), onTimeout: () {
+      debugPrint('⚠️ cargarIdiomaGuardado timeout');
+    });
+    debugPrint('🟡 main: cargarIdiomaGuardado OK — iniciando AudioManager');
+    await AudioManager().cargarPreferencias()
+        .timeout(const Duration(seconds: 5), onTimeout: () {
+      debugPrint('⚠️ AudioManager.cargarPreferencias timeout');
+    });
+    debugPrint('🟡 main: AudioManager OK — iniciando SesionManager');
+    await SesionManager().cargarRutaActiva()
+        .timeout(const Duration(seconds: 5), onTimeout: () {
+      debugPrint('⚠️ SesionManager.cargarRutaActiva timeout');
+    });
+    debugPrint('🟡 main: SesionManager OK — lanzando background services');
     RutasService().cargarEnBackground();
     AliadosService().cargarEnBackground();
     SystemChrome.setSystemUIOverlayStyle(
@@ -335,11 +353,16 @@ void main() async {
         statusBarIconBrightness: Brightness.light,
       ),
     );
+    debugPrint('🟡 main: iniciando NotificationManager');
     try {
-      await NotificationManager().inicializar();
+      await NotificationManager().inicializar()
+          .timeout(const Duration(seconds: 5), onTimeout: () {
+        debugPrint('⚠️ NotificationManager.inicializar timeout');
+      });
     } catch (e) {
       debugPrint('⚠️ NotificationManager init falló: $e');
     }
+    debugPrint('🟢 main: inicialización completa — llamando runApp()');
   } catch (e) {
     debugPrint('🔴 Error crítico en main(): $e');
   }
@@ -818,31 +841,33 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
 
     Future.delayed(const Duration(milliseconds: 3200), () async {
       if (!mounted) return;
-  
+
+      // Esperar a que Firebase Auth restaure la sesión persistida.
+      // En iOS release el primer arranque puede tardar más que en Android.
       User? usuarioActual = FirebaseAuth.instance.currentUser;
-  
+
       if (usuarioActual == null) {
-            try {
+        try {
           usuarioActual = await FirebaseAuth.instance
-            .authStateChanges()
-            .first
-            .timeout(const Duration(seconds: 5));
-              } catch (e) {
-                usuarioActual = null;
+              .authStateChanges()
+              .first
+              .timeout(const Duration(seconds: 15));
+        } catch (e) {
+          usuarioActual = null;
         }
       }
 
       if (!mounted) return;
 
       if (usuarioActual != null) {
-            Navigator.of(context).pushReplacement(PageRouteBuilder(
+        Navigator.of(context).pushReplacement(PageRouteBuilder(
           pageBuilder: (_, __, ___) => const MainShell(),
           transitionsBuilder: (_, anim, __, child) => FadeTransition(opacity: anim, child: child),
           transitionDuration: const Duration(milliseconds: 700),
         ));
         return;
       }
-        Navigator.of(context).pushReplacement(PageRouteBuilder(
+      Navigator.of(context).pushReplacement(PageRouteBuilder(
         pageBuilder: (_, __, ___) => const LangSelectScreen(),
         transitionsBuilder: (_, anim, __, child) => FadeTransition(opacity: anim, child: child),
         transitionDuration: const Duration(milliseconds: 700),
