@@ -16,7 +16,7 @@
 //      (authSnap nunca se usaba) y causaba reconstrucción de Navigators
 //      con GlobalKey en cada cambio de auth, destruyendo el estado de nav.
 //    - Agregado listener de authStateChanges en initState para redirigir
-//      a LangSelectScreen cuando el usuario hace sign-out / cambia cuenta.
+//      a LoginScreen cuando el usuario hace sign-out / cambia cuenta.
 //      Esto elimina el subrayado amarillo y el texto corrompido al cambiar
 //      de sesión (iCloud ↔ Gmail).
 // ════════════════════════════════════════════════════════════════════════════
@@ -28,7 +28,7 @@ import 'package:flutter/services.dart';
 import '../../core/constants.dart';
 import '../../design_system_rutero.dart';
 import '../../services/rutas_service.dart';
-import '../auth/auth_screens.dart' show LangSelectScreen;
+import '../auth/auth_screens.dart' show LoginScreen;
 import '../feria/feria_screen.dart' show FeriaScreen;
 import '../home/colaboradores_screen.dart' show EmergenciaScreen, SOSConfigScreen;
 import '../home/home_screen.dart' show HomeBody;
@@ -85,7 +85,7 @@ class _MainShellState extends State<MainShell> {
         // Usuario hizo sign-out o cambió de cuenta — redirigir a login
         Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
           PageRouteBuilder(
-            pageBuilder: (_, __, ___) => LangSelectScreen(),
+            pageBuilder: (_, __, ___) => const LoginScreen(),
             transitionsBuilder: (_, anim, __, child) =>
                 FadeTransition(opacity: anim, child: child),
             transitionDuration: const Duration(milliseconds: 500),
