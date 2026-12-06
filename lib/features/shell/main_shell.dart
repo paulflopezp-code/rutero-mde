@@ -85,7 +85,7 @@ class _MainShellState extends State<MainShell> {
         // Usuario hizo sign-out o cambió de cuenta — redirigir a login
         Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
           PageRouteBuilder(
-            pageBuilder: (_, __, ___) => const LangSelectScreen(),
+            pageBuilder: (_, __, ___) => LangSelectScreen(),
             transitionsBuilder: (_, anim, __, child) =>
                 FadeTransition(opacity: anim, child: child),
             transitionDuration: const Duration(milliseconds: 500),
