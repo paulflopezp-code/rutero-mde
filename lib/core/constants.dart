@@ -1,4 +1,4 @@
-﻿// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  RUTERO MDE â€” CONSTANTS & GLOBALS
 //  Extraído de main.dart (segmentación 4-dic-2026)
 //
@@ -782,6 +782,17 @@ String _formatUsd(double value) {
 // Navigator key global para resetear el stack al cambiar idioma
 final GlobalKey<NavigatorState> kNavKey = GlobalKey<NavigatorState>();
 
+// ── Factories Fase 14 ─────────────────────────────────────────────────────
+// Rompen el ciclo circular:
+//   auth_screens.dart ↛ main_shell.dart ↛ lang_select_screen.dart
+//   lang_select_screen.dart ↛ auth_screens.dart
+// main.dart (que importa todo) las asigna en main() antes de runApp().
+// auth_screens.dart las usa para navegar a MainShell sin importarlo.
+// main_shell.dart las usa para construir el destino de LangSelectScreen.
+// Widget está disponible porque constants.dart ya importa package:flutter/material.dart.
+Widget Function()? kMainShellFactory;
+Widget Function()? kLoginScreenFactory;
+
 // â”€â”€ UI General â”€â”€
 String get tExplorar        => t('Explorar', 'Explore');
 String get tMapa            => t('Mapa', 'Map');
@@ -1344,7 +1355,7 @@ const Map<String, String> kImagenPorRuta = {
   'FINCAS SILLETERAS':               'assets/images/rutas/ruta_silletera.jpg',
   'TURISMO CREATIVO':                'assets/images/rutas/ruta_turismo_creativo.jpg',
   // â”€â”€ Rutas Centro nuevas (29 jul) â”€â”€
-  'BARRIO PRADO â€” CULTURA Y BOHEMIA':       'assets/images/rutas/ruta_barrio_prado.jpg',
+  'BARRIO PRADO â€” CULTURA Y BOHEMIA':       'assets/images/rutas/barrio_prado.jpg',
   'MEMORIA Y DERECHOS HUMANOS':             'assets/images/rutas/ruta_memoria_derechos_humanos.jpg',
   'LA BOHEMIA DEL CENTRO': 'assets/images/rutas/ruta_cafes_cantinas_centro.jpg',
   'TEATROS Y ESCENA DEL CENTRO':             'assets/images/rutas/ruta_teatro_escena_centro.jpg',

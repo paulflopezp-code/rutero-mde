@@ -38,6 +38,14 @@
             android:name="com.google.android.geo.API_KEY"
             android:value="AIzaSyAuyxVzSSgENoXofToAhbdprjFlahgezYE"/>
 
+        <!-- MAPS: deshabilitar Impeller en Android.
+             Impeller (Vulkan) rompe el renderizado del PlatformView de Google Maps —
+             el tile base queda blanco aunque los markers sí aparecen.
+             Confirmado en log: "Using the Impeller rendering backend (Vulkan)" -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false"/>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

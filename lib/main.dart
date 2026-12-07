@@ -104,6 +104,15 @@ import 'features/shell/main_shell.dart' show MainShell;
 import 'features/feria/feria_screen.dart' show FeriaScreen;
 // ── Corrección imports post-build (5-dic-2026) ────────────────────────────
 import 'features/profile/mis_premios_screen.dart' show MisPremiosScreen;
+// ── Fase 14 (6-dic-2026) ──────────────────────────────────────────────────
+// LangSelectScreen extraída para que main_shell.dart pueda importarla.
+// También exporta checkOnboardingVisto y marcarOnboardingVisto.
+import 'features/auth/lang_select_screen.dart'
+    show LangSelectScreen, checkOnboardingVisto, marcarOnboardingVisto;
+
+// ── Factories Fase 14 — declaradas en lib/core/constants.dart ───────────────
+// kMainShellFactory y kLoginScreenFactory se asignan en main() antes de runApp().
+// Ver constants.dart para la declaración. No se declaran aquí para evitar duplicar.
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Segmentación de main.dart (iniciada 4-dic-2026 — continúa en fases):
@@ -366,6 +375,12 @@ void main() async {
   } catch (e) {
     debugPrint('🔴 Error crítico en main(): $e');
   }
+
+  // Fase 14: registrar factories para cortar ciclo circular
+  // auth_screens.dart ↛ main_shell.dart ↛ lang_select_screen.dart
+  // Ambas factories se asignan aquí (main.dart importa todos los archivos).
+  kMainShellFactory = () => const MainShell();
+  kLoginScreenFactory = () => const LoginScreen();
 
   runApp(const RuteroApp());
 
@@ -867,8 +882,23 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
         ));
         return;
       }
+      // FIX Fase 14: LangSelectScreen requiere onContinuar.
+      // Desde SplashScreen: si onboarding no visto → OnboardingScreen,
+      // si ya visto → LoginScreen (via kLoginScreenFactory para evitar ciclo).
       Navigator.of(context).pushReplacement(PageRouteBuilder(
-        pageBuilder: (_, __, ___) => const LangSelectScreen(),
+        pageBuilder: (_, __, ___) => LangSelectScreen(
+          onContinuar: (ctx) {
+            final destino = checkOnboardingVisto()
+                ? kLoginScreenFactory!()
+                : OnboardingScreen();
+            Navigator.of(ctx).pushReplacement(PageRouteBuilder(
+              pageBuilder: (_, __, ___) => destino,
+              transitionsBuilder: (_, anim, __, child) =>
+                  FadeTransition(opacity: anim, child: child),
+              transitionDuration: const Duration(milliseconds: 500),
+            ));
+          },
+        ),
         transitionsBuilder: (_, anim, __, child) => FadeTransition(opacity: anim, child: child),
         transitionDuration: const Duration(milliseconds: 700),
       ));
@@ -1542,221 +1572,14 @@ class _DialogCompraExitosa extends StatelessWidget {
 // LoginScreen, _LoginScreenState, RegisterScreen, _RegisterScreenState,
 // _InputField, _WelcomeStatChip, mostrarBottomSheetConversion
 // → ver lib/features/auth/auth_screens.dart
-//  LANG SELECT SCREEN — Selección de idioma
-// ─────────────────────────────────────────
-class LangSelectScreen extends StatefulWidget {
-  const LangSelectScreen({super.key});
-  @override
-  State<LangSelectScreen> createState() => _LangSelectScreenState();
-}
-
-class _LangSelectScreenState extends State<LangSelectScreen> {
-  // Pre-selecciona el idioma ya detectado en main() según el país del dispositivo
-  String _selected = kLang;
-
-  void _continuar() {
-    setLang(_selected);
-    final visto = _checkOnboardingVisto();
-    // FIX 30/06/2026: se elimina BetaWelcomeScreen del flujo — va directo a login.
-    // Causaba bug de botón tapado por barra de navegación en Android 15 (3 botones).
-    final destino = visto ? const LoginScreen() : const OnboardingScreen();
-    Navigator.of(context).pushReplacement(PageRouteBuilder(
-      pageBuilder: (_, __, ___) => destino,
-      transitionsBuilder: (_, anim, __, child) => FadeTransition(opacity: anim, child: child),
-      transitionDuration: const Duration(milliseconds: 500),
-    ));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF060A04),
-      body: Stack(children: [
-
-        // ── Fondo: 2 fotos divididas verticalmente ──
-        Positioned(top: 0, left: 0, right: 0,
-          height: MediaQuery.of(context).size.height * 0.45,
-          child: Row(children: [
-            Expanded(child: Image.asset('assets/images/rutas/ruta_04_metrocable.jpg',
-              fit: BoxFit.cover, cacheWidth: 400,
-              errorBuilder: (_, __, ___) => Container(color: const Color(0xFF0D200A)))),
-            const SizedBox(width: 2),
-            Expanded(child: Image.asset('assets/images/rutas/ruta_09_guatape.jpg',
-              fit: BoxFit.cover, cacheWidth: 400,
-              errorBuilder: (_, __, ___) => Container(color: const Color(0xFF0A1510)))),
-          ])),
-
-        // ── Overlay cinematográfico ──
-        Positioned.fill(child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter, end: Alignment.bottomCenter,
-              stops: [0.0, 0.20, 0.45, 0.65, 1.0],
-              colors: [
-                Color(0x55000000),
-                Color(0x22000000),
-                Color(0x88060A04),
-                Color(0xEE060A04),
-                Color(0xFF060A04),
-              ])))),
-
-        // ── Contenido anclado abajo ──
-        Positioned(bottom: 0, left: 0, right: 0,
-          child: SafeArea(top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(28, 0, 28, 32),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-
-                // Logo + título
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Container(width: 48, height: 48,
-                    decoration: BoxDecoration(shape: BoxShape.circle,
-                      boxShadow: [BoxShadow(color: RDSColor.green.withOpacity(0.4), blurRadius: 20)]),
-                    child: ClipRRect(borderRadius: BorderRadius.circular(48),
-                      child: Image.asset('assets/images/logo_splash.png', fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.explore_rounded,
-                          color: RDSColor.green, size: 28)))),
-                  const SizedBox(width: 12),
-                  const Text('RUTERO MDE',
-                    style: TextStyle(
-                      fontFamily: 'PlayfairDisplay',
-                      fontSize: 24, fontWeight: FontWeight.w900,
-                      color: RDSColor.textPrimary, letterSpacing: 2)),
-                ]),
-
-                const SizedBox(height: 8),
-
-                Text('Choose your language  ·  Elige tu idioma',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: RDSColor.textMuted.withOpacity(0.7),
-                    letterSpacing: 0.3)),
-
-                const SizedBox(height: 28),
-
-                // Opción Español
-                GestureDetector(
-                  onTap: () => setState(() => _selected = 'es'),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(18),
-                    margin: const EdgeInsets.only(bottom: 12),
-                    decoration: BoxDecoration(
-                      color: _selected == 'es'
-                        ? RDSColor.green.withOpacity(0.12)
-                        : Colors.white.withOpacity(0.04),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: _selected == 'es'
-                          ? RDSColor.green.withOpacity(0.6)
-                          : Colors.white.withOpacity(0.08),
-                        width: _selected == 'es' ? 1.5 : 1),
-                      boxShadow: _selected == 'es' ? [
-                        BoxShadow(color: RDSColor.green.withOpacity(0.12),
-                          blurRadius: 16, offset: const Offset(0, 4))
-                      ] : []),
-                    child: Row(children: [
-                      const Text('🇨🇴', style: TextStyle(fontSize: 28)),
-                      const SizedBox(width: 16),
-                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Text('Español',
-                          style: TextStyle(fontFamily: 'SpaceGrotesk',
-                            color: RDSColor.textPrimary, fontSize: 16, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 2),
-                        Text('Continúa en español',
-                          style: TextStyle(color: RDSColor.textMuted.withOpacity(0.7), fontSize: 11)),
-                      ])),
-                      if (_selected == 'es')
-                        Container(width: 22, height: 22,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle, color: RDSColor.green),
-                          child: const Center(child: Icon(
-                            Icons.check_rounded, color: Colors.white, size: 14))),
-                    ]))),
-
-                // Opción English
-                GestureDetector(
-                  onTap: () => setState(() => _selected = 'en'),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: _selected == 'en'
-                        ? const Color(0xFF1565C0).withOpacity(0.12)
-                        : Colors.white.withOpacity(0.04),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: _selected == 'en'
-                          ? const Color(0xFF4A90D9).withOpacity(0.6)
-                          : Colors.white.withOpacity(0.08),
-                        width: _selected == 'en' ? 1.5 : 1),
-                      boxShadow: _selected == 'en' ? [
-                        BoxShadow(color: const Color(0xFF4A90D9).withOpacity(0.12),
-                          blurRadius: 16, offset: const Offset(0, 4))
-                      ] : []),
-                    child: Row(children: [
-                      const Text('🇺🇸', style: TextStyle(fontSize: 28)),
-                      const SizedBox(width: 16),
-                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Text('English',
-                          style: TextStyle(fontFamily: 'SpaceGrotesk',
-                            color: RDSColor.textPrimary, fontSize: 16, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 2),
-                        Text('Continue in English',
-                          style: TextStyle(color: RDSColor.textMuted.withOpacity(0.7), fontSize: 11)),
-                      ])),
-                      if (_selected == 'en')
-                        Container(width: 22, height: 22,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle, color: Color(0xFF4A90D9)),
-                          child: const Center(child: Icon(
-                            Icons.check_rounded, color: Colors.white, size: 14))),
-                    ]))),
-
-                const SizedBox(height: 28),
-
-                // Botón continuar
-                GestureDetector(
-                  onTap: _continuar,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 17),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [RDSColor.green, RDSColor.green.withOpacity(0.75)]),
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: [BoxShadow(
-                        color: RDSColor.green.withOpacity(0.35),
-                        blurRadius: 24, offset: const Offset(0, 6))]),
-                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Text(
-                        _selected == 'es' ? 'CONTINUAR' : 'CONTINUE',
-                        style: const TextStyle(
-                          fontFamily: 'SpaceGrotesk',
-                          color: Colors.white, fontSize: 15,
-                          fontWeight: FontWeight.w900, letterSpacing: 1)),
-                      const SizedBox(width: 8),
-                      const Icon(Icons.arrow_forward_rounded,
-                        color: Colors.white, size: 18),
-                    ]))),
-              ])))),
-      ])
-    );
-  }
-}
+// ── Fase 14 (6-dic-2026): LangSelectScreen extraída a lib/features/auth/lang_select_screen.dart ──
+// Ver import arriba: 'features/auth/lang_select_screen.dart' show LangSelectScreen, ...
 
 // ─────────────────────────────────────────
 //  ONBOARDING — Solo primera vez (persistente)
 // ─────────────────────────────────────────
-// Flag en memoria para la sesión actual
-bool _onboardingVisto = false;
-
-bool _checkOnboardingVisto() => _onboardingVisto;
-
-void _marcarOnboardingVisto() { _onboardingVisto = true; }
+// Flag de onboarding y helpers movidos a lib/features/auth/lang_select_screen.dart (Fase 14).
+// Importar con: import 'features/auth/lang_select_screen.dart' show checkOnboardingVisto, marcarOnboardingVisto;
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});

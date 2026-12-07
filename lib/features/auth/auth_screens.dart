@@ -1,6 +1,7 @@
 // ignore_for_file: use_build_context_synchronously
 // lib/features/auth/auth_screens.dart
 // Fase 8 — extraído de main.dart (4-dic-2026)
+// Fase 14 — fix navegación post-login: HomeScreen → MainShell (6-dic-2026)
 // Contiene: LoginScreen, RegisterScreen, mostrarBottomSheetConversion,
 //           _InputField, _WelcomeStatChip
 
@@ -9,9 +10,13 @@ import '../../design_system_rutero.dart'
     show RDSColor, RDSIcons, RDSRadius, RDSSpace, RDSType;
 import '../../core/constants.dart'
     show t, kLang, tTaglineLogin, tContinuarGoogleUp, tCorreo, tContrasena,
-         tCrearCuenta, tUneteRuteros;
+         tCrearCuenta, tUneteRuteros,
+         kMainShellFactory; // Fase 14: factory para evitar ciclo circular con main_shell.dart
 import '../../services/auth_service.dart' show AuthService;
-import '../home/home_screen.dart' show HomeScreen;
+// FIX Fase 14: post-login → MainShell via kMainShellFactory (evita ciclo circular).
+// auth_screens.dart NO importa main_shell.dart directamente porque:
+//   main_shell.dart importa lang_select_screen.dart (que antes importaba auth_screens → ciclo).
+// kMainShellFactory se asigna en main() antes de runApp().
 
 // ── Helpers de diálogo privados (versión local para auth) ─────────────────
 class _RDSDialogAction {
@@ -94,8 +99,11 @@ class _LoginScreenState extends State<LoginScreen> {
             t('Email o contraseña incorrectos',
                 'Incorrect email or password'));
       } else {
+        // FIX Fase 14: navegar a MainShell, no a HomeScreen directamente.
+        // HomeScreen era el destino incorrecto — rompía la jerarquía del shell
+        // y causaba "No Material widget found" al hacer sign-out posterior.
         Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-            MaterialPageRoute(builder: (_) => const HomeScreen()),
+            MaterialPageRoute(builder: (_) => kMainShellFactory!()),
             (route) => false);
       }
     }
@@ -113,8 +121,9 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(() => _error = t('No se pudo iniciar con Google',
             'Could not sign in with Google'));
       } else {
+        // FIX Fase 14: navegar a MainShell, no a HomeScreen directamente.
         Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-            MaterialPageRoute(builder: (_) => const HomeScreen()),
+            MaterialPageRoute(builder: (_) => kMainShellFactory!()),
             (route) => false);
       }
     }
@@ -129,287 +138,242 @@ class _LoginScreenState extends State<LoginScreen> {
                 gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
+                    stops: [0.0, 0.3, 1.0],
                     colors: [
-                  Color(0xFF080C06),
-                  Color(0xFF0F1A08),
-                  Color(0xFF080C06)
+                  Color(0xFF0A1A0A),
+                  Color(0xFF060A04),
+                  Color(0xFF060A04),
                 ])),
             child: SafeArea(
                 child: SingleChildScrollView(
-                    padding: EdgeInsets.zero,
-                    child: Column(children: [
-                      // ── Hero header — foto full-width cinematográfica ──
-                      SizedBox(
-                          height: 240,
-                          child: Stack(fit: StackFit.expand, children: [
-                            Image.asset(
-                              'assets/images/rutas/ruta_01_transformacion.jpg',
-                              fit: BoxFit.cover,
-                              cacheWidth: 600,
-                              errorBuilder: (_, __, ___) => Container(
-                                  decoration: const BoxDecoration(
-                                      gradient: LinearGradient(colors: [
-                                    Color(0xFF0D2010),
-                                    Color(0xFF060A04)
-                                  ]))),
-                            ),
-                            // Overlay degradado cinematográfico
-                            Positioned.fill(
-                                child: Container(
-                                    decoration: const BoxDecoration(
-                                        gradient: LinearGradient(
-                                            begin: Alignment.topCenter,
-                                            end: Alignment.bottomCenter,
-                                            stops: [0.0, 0.3, 0.7, 1.0],
-                                            colors: [
-                                          Color(0x55000000),
-                                          Colors.transparent,
-                                          Color(0xBB000000),
-                                          Color(0xFF060A04),
-                                        ])))),
-                            // Logo + título anclado abajo
-                            Positioned(
-                                bottom: 20,
-                                left: 0,
-                                right: 0,
-                                child: Column(children: [
-                                  Container(
-                                      width: 60,
-                                      height: 60,
-                                      decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                              color: RDSColor.gold
-                                                  .withOpacity(0.6),
-                                              width: 1.5),
-                                          boxShadow: [
-                                            BoxShadow(
-                                                color: RDSColor.green
-                                                    .withOpacity(0.45),
-                                                blurRadius: 24),
-                                            BoxShadow(
-                                                color: Colors.black
-                                                    .withOpacity(0.3),
-                                                blurRadius: 8),
-                                          ]),
-                                      child: ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(60),
-                                          child: Image.asset(
-                                            'assets/images/logo_splash.png',
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (_, __, ___) =>
-                                                const Icon(
-                                                    Icons.explore_rounded,
-                                                    color: RDSColor.green,
-                                                    size: 32),
-                                          ))),
-                                  const SizedBox(height: 10),
-                                  const Text('RUTERO MDE',
-                                      style: TextStyle(
-                                          fontFamily: 'PlayfairDisplay',
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.w900,
-                                          color: RDSColor.textPrimary,
-                                          letterSpacing: 3)),
-                                  const SizedBox(height: 3),
-                                  Text(tTaglineLogin,
-                                      style: const TextStyle(
-                                          fontSize: 11,
-                                          color: RDSColor.textMuted)),
-                                ])),
-                          ])),
-                      const SizedBox(height: 28),
-                      Padding(
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 28),
-                          child: Column(children: [
-                            // Botón Google
-                            GestureDetector(
-                                onTap: _cargando ? null : _loginGoogle,
-                                child: Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 14),
-                                    decoration: BoxDecoration(
-                                        color: RDSColor.card,
-                                        borderRadius:
-                                            BorderRadius.circular(14),
-                                        border: Border.all(
-                                            color: Colors.white
-                                                .withOpacity(0.1))),
-                                    child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          const Text('G',
-                                              style: TextStyle(
-                                                  fontSize: 18,
-                                                  fontWeight:
-                                                      FontWeight.w900,
-                                                  color:
-                                                      Color(0xFF4285F4))),
-                                          const SizedBox(width: 10),
-                                          Text(tContinuarGoogleUp,
-                                              style: const TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight:
-                                                      FontWeight.w700,
-                                                  color:
-                                                      RDSColor.textPrimary,
-                                                  letterSpacing: 1)),
-                                        ]))),
-                            const SizedBox(height: RDSSpace.sm),
+                    child: Padding(
+                        padding: const EdgeInsets.fromLTRB(28, 48, 28, 40),
+                        child: Column(children: [
+                          // Logo
+                          Container(
+                              width: 56,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                        color:
+                                            RDSColor.green.withOpacity(0.4),
+                                        blurRadius: 24)
+                                  ]),
+                              child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(56),
+                                  child: Image.asset(
+                                      'assets/images/logo_splash.png',
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => const Icon(
+                                          Icons.explore_rounded,
+                                          color: RDSColor.green,
+                                          size: 32)))),
+                          const SizedBox(height: 20),
+                          const Text('RUTERO MDE',
+                              style: TextStyle(
+                                  fontFamily: 'PlayfairDisplay',
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w900,
+                                  color: RDSColor.textPrimary,
+                                  letterSpacing: 2)),
+                          const SizedBox(height: 6),
+                          Text(tTaglineLogin,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                  fontSize: 12,
+                                  color: RDSColor.textMuted,
+                                  letterSpacing: 0.3)),
+                          const SizedBox(height: 36),
 
-                            // Botón Apple
-                            GestureDetector(
-                                onTap: _cargando
-                                    ? null
-                                    : () async {
-                                        setState(() => _cargando = true);
-                                        final result =
-                                            await AuthService.loginConApple();
-                                        if (!mounted) return;
-                                        if (result != null) {
-                                          Navigator.of(context,
-                                                  rootNavigator: true)
-                                              .pushAndRemoveUntil(
-                                                  MaterialPageRoute(
-                                                      builder: (_) =>
-                                                          const HomeScreen()),
-                                                  (r) => false);
-                                        } else {
-                                          setState(() {
-                                            _cargando = false;
-                                            _error = AuthService
-                                                    .ultimoError ??
-                                                t('Error con Apple ID',
-                                                    'Apple ID error');
-                                          });
-                                        }
-                                      },
-                                child: Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 14),
-                                    decoration: BoxDecoration(
-                                        color: RDSColor.card,
-                                        borderRadius:
-                                            BorderRadius.circular(14),
-                                        border: Border.all(
-                                            color: Colors.white
-                                                .withOpacity(0.1))),
-                                    child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          const Icon(Icons.apple,
-                                              color: RDSColor.textPrimary,
-                                              size: 22),
-                                          const SizedBox(width: 10),
-                                          Text(
-                                              t('CONTINUAR CON APPLE',
-                                                  'CONTINUE WITH APPLE'),
-                                              style: const TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight:
-                                                      FontWeight.w700,
-                                                  color:
-                                                      RDSColor.textPrimary,
-                                                  letterSpacing: 1)),
-                                        ]))),
-                            const SizedBox(height: 16),
-
-                            // Divider
-                            Row(children: [
-                              Expanded(
-                                  child: Divider(
-                                      color: Colors.white.withOpacity(0.1))),
-                              const Padding(
-                                  padding: EdgeInsets.symmetric(
-                                      horizontal: 12),
-                                  child: Text('o',
-                                      style: TextStyle(
-                                          color: RDSColor.textMuted,
-                                          fontSize: 12))),
-                              Expanded(
-                                  child: Divider(
-                                      color: Colors.white.withOpacity(0.1))),
-                            ]),
-                            const SizedBox(height: 16),
-
-                            // Campo email
-                            _InputField(
-                                ctrl: _emailCtrl,
-                                hint: tCorreo,
-                                icon: Icons.email_outlined,
-                                keyboardType: TextInputType.emailAddress),
-                            const SizedBox(height: RDSSpace.sm),
-
-                            // Campo contraseña
-                            _InputField(
-                                ctrl: _passCtrl,
-                                hint: tContrasena,
-                                icon: Icons.lock_outline_rounded,
-                                obscure: !_verPass,
-                                suffix: GestureDetector(
-                                    onTap: () => setState(
-                                        () => _verPass = !_verPass),
-                                    child: Icon(
-                                        _verPass
-                                            ? Icons.visibility_off
-                                            : Icons.visibility,
-                                        color: RDSColor.textMuted,
-                                        size: 18))),
-                            const SizedBox(height: 8),
-
-                            // Error
-                            if (_error.isNotEmpty)
-                              Container(
+                          // Botón Google
+                          GestureDetector(
+                              onTap: _cargando ? null : _loginGoogle,
+                              child: Container(
                                   width: double.infinity,
-                                  padding: const EdgeInsets.all(10),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 14),
                                   decoration: BoxDecoration(
-                                      color:
-                                          RDSColor.accent.withOpacity(0.1),
+                                      color: RDSColor.card,
                                       borderRadius:
-                                          BorderRadius.circular(8),
+                                          BorderRadius.circular(14),
                                       border: Border.all(
-                                          color: RDSColor.accent
-                                              .withOpacity(0.3))),
-                                  child: Text(_error,
-                                      style: const TextStyle(
-                                          color: RDSColor.accent,
-                                          fontSize: 12))),
-                            const SizedBox(height: 20),
+                                          color:
+                                              Colors.white.withOpacity(0.1))),
+                                  child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Image.asset(
+                                            'assets/images/google_icon.png',
+                                            width: 20,
+                                            height: 20,
+                                            errorBuilder: (_, __, ___) =>
+                                                const Icon(Icons.g_mobiledata,
+                                                    color:
+                                                        RDSColor.textPrimary,
+                                                    size: 22)),
+                                        const SizedBox(width: 10),
+                                        Text(
+                                            tContinuarGoogleUp,
+                                            style: const TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w700,
+                                                color: RDSColor.textPrimary,
+                                                letterSpacing: 1)),
+                                      ]))),
+                          const SizedBox(height: RDSSpace.sm),
 
-                            // Botón login email
-                            _GoldButton(
-                                label: _cargando
-                                    ? t('Entrando...', 'Signing in...')
-                                    : t('ENTRAR CON EMAIL',
-                                        'SIGN IN WITH EMAIL'),
-                                onTap: _cargando ? () {} : _loginEmail),
-                            const SizedBox(height: 24),
+                          // Botón Apple
+                          GestureDetector(
+                              onTap: _cargando
+                                  ? null
+                                  : () async {
+                                      setState(() => _cargando = true);
+                                      final result =
+                                          await AuthService.loginConApple();
+                                      if (!mounted) return;
+                                      if (result != null) {
+                                        // FIX Fase 14: navegar a MainShell.
+                                        Navigator.of(context,
+                                                rootNavigator: true)
+                                            .pushAndRemoveUntil(
+                                                MaterialPageRoute(
+                                                    builder: (_) =>
+                                                        kMainShellFactory!()),
+                                                (r) => false);
+                                      } else {
+                                        setState(() {
+                                          _cargando = false;
+                                          _error = AuthService.ultimoError ??
+                                              t('Error con Apple ID',
+                                                  'Apple ID error');
+                                        });
+                                      }
+                                    },
+                              child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(
+                                      vertical: 14),
+                                  decoration: BoxDecoration(
+                                      color: RDSColor.card,
+                                      borderRadius:
+                                          BorderRadius.circular(14),
+                                      border: Border.all(
+                                          color: Colors.white
+                                              .withOpacity(0.1))),
+                                  child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        const Icon(Icons.apple,
+                                            color: RDSColor.textPrimary,
+                                            size: 22),
+                                        const SizedBox(width: 10),
+                                        Text(
+                                            t('CONTINUAR CON APPLE',
+                                                'CONTINUE WITH APPLE'),
+                                            style: const TextStyle(
+                                                fontSize: 13,
+                                                fontWeight:
+                                                    FontWeight.w700,
+                                                color:
+                                                    RDSColor.textPrimary,
+                                                letterSpacing: 1)),
+                                      ]))),
+                          const SizedBox(height: 16),
 
-                            // Explorar sin cuenta
-                            GestureDetector(
-                                onTap: () => Navigator.of(context,
-                                        rootNavigator: true)
-                                    .pushAndRemoveUntil(
-                                        MaterialPageRoute(
-                                            builder: (_) =>
-                                                const HomeScreen()),
-                                        (route) => false),
-                                child: Text(
-                                    t('Explorar sin cuenta →',
-                                        'Explore without account →'),
-                                    style: const TextStyle(
+                          // Divider
+                          Row(children: [
+                            Expanded(
+                                child: Divider(
+                                    color: Colors.white.withOpacity(0.1))),
+                            const Padding(
+                                padding: EdgeInsets.symmetric(
+                                    horizontal: 12),
+                                child: Text('o',
+                                    style: TextStyle(
                                         color: RDSColor.textMuted,
-                                        fontSize: 12,
-                                        decoration:
-                                            TextDecoration.underline))),
-                          ]))
-                    ])))));
+                                        fontSize: 12))),
+                            Expanded(
+                                child: Divider(
+                                    color: Colors.white.withOpacity(0.1))),
+                          ]),
+                          const SizedBox(height: 16),
+
+                          // Campo email
+                          _InputField(
+                              ctrl: _emailCtrl,
+                              hint: tCorreo,
+                              icon: Icons.email_outlined,
+                              keyboardType: TextInputType.emailAddress),
+                          const SizedBox(height: RDSSpace.sm),
+
+                          // Campo contraseña
+                          _InputField(
+                              ctrl: _passCtrl,
+                              hint: tContrasena,
+                              icon: Icons.lock_outline_rounded,
+                              obscure: !_verPass,
+                              suffix: GestureDetector(
+                                  onTap: () => setState(
+                                      () => _verPass = !_verPass),
+                                  child: Icon(
+                                      _verPass
+                                          ? Icons.visibility_off
+                                          : Icons.visibility,
+                                      color: RDSColor.textMuted,
+                                      size: 18))),
+                          const SizedBox(height: 8),
+
+                          // Error
+                          if (_error.isNotEmpty)
+                            Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                    color:
+                                        RDSColor.accent.withOpacity(0.1),
+                                    borderRadius:
+                                        BorderRadius.circular(8),
+                                    border: Border.all(
+                                        color: RDSColor.accent
+                                            .withOpacity(0.3))),
+                                child: Text(_error,
+                                    style: const TextStyle(
+                                        color: RDSColor.accent,
+                                        fontSize: 12))),
+                          const SizedBox(height: 20),
+
+                          // Botón login email
+                          _GoldButton(
+                              label: _cargando
+                                  ? t('Entrando...', 'Signing in...')
+                                  : t('ENTRAR CON EMAIL',
+                                      'SIGN IN WITH EMAIL'),
+                              onTap: _cargando ? () {} : _loginEmail),
+                          const SizedBox(height: 24),
+
+                          // Explorar sin cuenta
+                          // FIX Fase 14: también va a MainShell, no HomeScreen.
+                          GestureDetector(
+                              onTap: () => Navigator.of(context,
+                                      rootNavigator: true)
+                                  .pushAndRemoveUntil(
+                                      MaterialPageRoute(
+                                          builder: (_) =>
+                                              kMainShellFactory!()),
+                                      (route) => false),
+                              child: Text(
+                                  t('Explorar sin cuenta →',
+                                      'Explore without account →'),
+                                  style: const TextStyle(
+                                      color: RDSColor.textMuted,
+                                      fontSize: 12,
+                                      decoration:
+                                          TextDecoration.underline))),
+                        ]))))));
   }
 }
 
@@ -477,8 +441,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   onTap: () => Navigator.pop(context)),
             ]);
         if (mounted) {
+          // FIX Fase 14: navegar a MainShell tras registro exitoso.
           Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => const HomeScreen()),
+              MaterialPageRoute(builder: (_) => kMainShellFactory!()),
               (route) => false);
         }
       }

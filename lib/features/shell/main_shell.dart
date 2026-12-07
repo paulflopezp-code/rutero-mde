@@ -11,12 +11,14 @@
 //    _RDSFab
 //    _RDSMenuOpcion
 //
+//  FIX Fase 14 (6-dic-2026): import LangSelectScreen desde lang_select_screen.dart
+//    (antes importaba de auth_screens.dart donde no existe).
 //  FIX build-40 (6-dic-2026):
 //    - Eliminado StreamBuilder(authStateChanges) del body — era inútil
 //      (authSnap nunca se usaba) y causaba reconstrucción de Navigators
 //      con GlobalKey en cada cambio de auth, destruyendo el estado de nav.
 //    - Agregado listener de authStateChanges en initState para redirigir
-//      a LoginScreen cuando el usuario hace sign-out / cambia cuenta.
+//      a LangSelectScreen cuando el usuario hace sign-out / cambia cuenta.
 //      Esto elimina el subrayado amarillo y el texto corrompido al cambiar
 //      de sesión (iCloud ↔ Gmail).
 // ════════════════════════════════════════════════════════════════════════════
@@ -25,10 +27,10 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../core/constants.dart';
+import '../../core/constants.dart'; // incluye kLoginScreenFactory (Fase 14)
 import '../../design_system_rutero.dart';
 import '../../services/rutas_service.dart';
-import '../auth/auth_screens.dart' show LoginScreen;
+import '../auth/lang_select_screen.dart' show LangSelectScreen;
 import '../feria/feria_screen.dart' show FeriaScreen;
 import '../home/colaboradores_screen.dart' show EmergenciaScreen, SOSConfigScreen;
 import '../home/home_screen.dart' show HomeBody;
@@ -82,10 +84,21 @@ class _MainShellState extends State<MainShell> {
     _authSub = FirebaseAuth.instance.authStateChanges().skip(1).listen((user) {
       if (!mounted) return;
       if (user == null) {
-        // Usuario hizo sign-out o cambió de cuenta — redirigir a login
+        // Usuario hizo sign-out o cambió de cuenta — redirigir a LangSelectScreen.
+        // FIX Fase 14: LangSelectScreen requiere onContinuar (no importa auth_screens
+        // directamente para evitar ciclo circular). Al hacer sign-out, el onboarding
+        // ya fue visto, así que onContinuar navega directo a LoginScreen via factory.
         Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
           PageRouteBuilder(
-            pageBuilder: (_, __, ___) => const LoginScreen(),
+            pageBuilder: (_, __, ___) => LangSelectScreen(
+              onContinuar: (ctx) {
+                Navigator.of(ctx, rootNavigator: true).pushAndRemoveUntil(
+                  MaterialPageRoute(
+                      builder: (_) => kLoginScreenFactory!()),
+                  (_) => false,
+                );
+              },
+            ),
             transitionsBuilder: (_, anim, __, child) =>
                 FadeTransition(opacity: anim, child: child),
             transitionDuration: const Duration(milliseconds: 500),
