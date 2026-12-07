@@ -108,7 +108,8 @@ import 'features/profile/mis_premios_screen.dart' show MisPremiosScreen;
 // LangSelectScreen extraída para que main_shell.dart pueda importarla.
 // También exporta checkOnboardingVisto y marcarOnboardingVisto.
 import 'features/auth/lang_select_screen.dart'
-    show LangSelectScreen, checkOnboardingVisto, marcarOnboardingVisto;
+    show LangSelectScreen, checkOnboardingVisto, marcarOnboardingVisto,
+        inicializarOnboardingCache;
 
 // ── Factories Fase 14 — declaradas en lib/core/constants.dart ───────────────
 // kMainShellFactory y kLoginScreenFactory se asignan en main() antes de runApp().
@@ -305,6 +306,8 @@ void main() async {
     } else {
       setLang('en');
     }
+    // Fase 14: inicializar caché síncrona de onboarding antes de runApp()
+    await inicializarOnboardingCache();
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
