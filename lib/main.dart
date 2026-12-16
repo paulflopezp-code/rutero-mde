@@ -1070,7 +1070,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                     const Icon(Icons.account_balance_rounded,
                       size: 9, color: Color(0xFF6A8AAA)),
                     const SizedBox(width: 5),
-                    const Text('Créame · Alcaldía de Medellín',
+                    Text(t('Créame · Alcaldía de Medellín', 'Créame · Medellín City Hall'),
                       style: TextStyle(
                         color: Color(0xFF6A8AAA),
                         fontSize: 8, letterSpacing: 0.5)),
@@ -1189,13 +1189,13 @@ class _CompraScreenState extends State<CompraScreen> {
         // Mostrar diálogo de espera — el turista vuelve tras pagar
         if (mounted) _mostrarEsperandoPago(referencia);
       } else {
-        throw Exception('No se pudo abrir Wompi');
+        throw Exception(t('No se pudo abrir Wompi', 'Could not open Wompi'));
       }
     } catch (e) {
       setState(() => _procesando = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al procesar pago: $e'),
+          SnackBar(content: Text(t('Error al procesar pago: $e', 'Error processing payment: $e')),
             backgroundColor: RDSColor.accent));
       }
     }
@@ -1214,7 +1214,7 @@ class _CompraScreenState extends State<CompraScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Text('🔒', style: TextStyle(fontSize: 48)),
             const SizedBox(height: 12),
-            const Text('PAGO EN PROCESO',
+            Text(t('PAGO EN PROCESO', 'PAYMENT IN PROGRESS'),
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900,
                 color: RDSColor.gold, letterSpacing: 2)),
             const SizedBox(height: 8),
@@ -1311,7 +1311,7 @@ class _CompraScreenState extends State<CompraScreen> {
       setState(() => _procesando = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error verificando pago: $e'),
+          SnackBar(content: Text(t('Error verificando pago: $e', 'Error verifying payment: $e')),
             backgroundColor: RDSColor.accent));
       }
     }
@@ -1441,10 +1441,10 @@ class _CompraScreenState extends State<CompraScreen> {
               style: TextStyle(color: RDSColor.textMuted, fontSize: 11, letterSpacing: 2)),
             const SizedBox(height: 10),
             ...[
-              {'id': 'nequi', 'emoji': '📱', 'nombre': 'Nequi', 'sub': 'Pago inmediato desde tu app'},
-              {'id': 'daviplata', 'emoji': '💜', 'nombre': 'Daviplata', 'sub': 'Rápido y seguro'},
-              {'id': 'pse', 'emoji': '🏦', 'nombre': 'PSE', 'sub': 'Débito bancario en línea'},
-              {'id': 'tarjeta', 'emoji': '💳', 'nombre': 'Tarjeta débito/crédito', 'sub': 'Visa, Mastercard, Amex'},
+              {'id': 'nequi', 'emoji': '📱', 'nombre': 'Nequi', 'sub': t('Pago inmediato desde tu app', 'Instant payment from your app')},
+              {'id': 'daviplata', 'emoji': '💜', 'nombre': 'Daviplata', 'sub': t('Rápido y seguro', 'Fast and secure')},
+              {'id': 'pse', 'emoji': '🏦', 'nombre': 'PSE', 'sub': t('Débito bancario en línea', 'Online bank debit')},
+              {'id': 'tarjeta', 'emoji': '💳', 'nombre': t('Tarjeta débito/crédito', 'Debit/credit card'), 'sub': 'Visa, Mastercard, Amex'},
             ].map((m) => GestureDetector(
               onTap: () => setState(() => _metodoPago = m['id']!),
               child: Container(
@@ -1552,7 +1552,7 @@ class _DialogCompraExitosa extends StatelessWidget {
               ])),
             ])),
           const SizedBox(height: 20),
-          GoldButton(label: '🗺️  INICIAR RUTA AHORA',
+          GoldButton(label: t('🗺️  INICIAR RUTA AHORA', '🗺️  START ROUTE NOW'),
             onTap: () {
               Navigator.of(context).pop(); // cierra dialog
               Navigator.of(context).pop(); // cierra CompraScreen
@@ -1762,7 +1762,7 @@ class _Pagina1 extends StatelessWidget {
             const SizedBox(height: 16),
             // Descripción
             Text(
-              t('Explorá la ciudad como local. Validá tus visitas y ganá premios reales.',
+              t('Explora la ciudad como local. Valida tus visitas y gana premios reales.',
                 'Explore the city like a local. Validate your visits and win real prizes.'),
               style: TextStyle(
                 color: Colors.white.withOpacity(0.75),
@@ -1781,10 +1781,10 @@ class _Pagina2 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pasos = [
-      {'emoji': '🗺️', 'es': 'Elegí una ruta',     'en': 'Choose a route'},
-      {'emoji': '📍', 'es': 'Llegá al lugar',      'en': 'Get to the spot'},
-      {'emoji': '📸', 'es': 'Validá con GPS',       'en': 'Validate with GPS'},
-      {'emoji': '🏆', 'es': 'Ganás puntos',         'en': 'Earn points'},
+      {'emoji': '🗺️', 'es': 'Elige una ruta',     'en': 'Choose a route'},
+      {'emoji': '📍', 'es': 'Llega al lugar',      'en': 'Get to the spot'},
+      {'emoji': '📸', 'es': 'Valida con GPS',       'en': 'Validate with GPS'},
+      {'emoji': '🏆', 'es': 'Ganas puntos',         'en': 'Earn points'},
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -1796,7 +1796,7 @@ class _Pagina2 extends StatelessWidget {
           Text(t('Así de simple.', 'This simple.'),
               style: RDSType3.displayXl.copyWith(color: Colors.white, fontSize: 28)),
           const SizedBox(height: 8),
-          Text(t('Explorá Medellín y conseguí recompensas reales.',
+          Text(t('Explora Medellín y conseguí recompensas reales.',
                  'Explore Medellín and get real rewards.'),
             style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 15)),
           const SizedBox(height: 48),
@@ -1871,7 +1871,7 @@ class _Pagina3 extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 80),
-          Text(t('Explorá. Ganá. Disfrutá.', 'Explore. Earn. Enjoy.'),
+          Text(t('Explora. Gana. Disfruta.', 'Explore. Earn. Enjoy.'),
               style: RDSType3.displayXl.copyWith(color: Colors.white, fontSize: 28)),
           const SizedBox(height: 8),
           Text(
@@ -2155,16 +2155,16 @@ class _BetaWelcomeScreenState extends State<BetaWelcomeScreen>
               const SizedBox(width: 10),
               Column(crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min, children: [
-                const Text('Proyecto beneficiario',
+                Text(t('Proyecto beneficiario', 'Beneficiary project'),
                   style: TextStyle(
                     color: Color(0xFF90CAF9),
                     fontSize: 9, letterSpacing: 0.5)),
-                const Text('Programa Créame',
+                Text(t('Programa Créame', 'Créame Program'),
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 11, fontWeight: FontWeight.w800,
                     letterSpacing: 0.3)),
-                const Text('Alcaldía de Medellín · 2025',
+                Text(t('Alcaldía de Medellín · 2025', 'Medellín City Hall · 2025'),
                   style: TextStyle(
                     color: Color(0xFF90CAF9),
                     fontSize: 9, letterSpacing: 0.3)),
@@ -2324,7 +2324,7 @@ final List<_ServicioViajero> kServiciosViajero = [
     nombre: 'Whoosh Colombia', empresa: 'Whoosh',
     categoria: 'Transporte',
     especialidad: 'Patinetas eléctricas compartidas',
-    descripcion: 'Patinetas eléctricas compartidas en Medellín. Más de 1.000 patinetas en zonas planas. Perfectas para recorrer rutas de Rutero MDE. Buscá el punto P más cercano en la app.',
+    descripcion: 'Patinetas eléctricas compartidas en Medellín. Más de 1.000 patinetas en zonas planas. Perfectas para recorrer rutas de Rutero MDE. Busca el punto P más cercano en la app.',
     descripcionEN: 'Shared electric scooters in Medellín. Over 1,000 scooters in flat areas. Perfect for Rutero MDE routes. Find the nearest P point in the app.',
     urlExterna: 'https://whoosh.bike/es_la',
     emoji: '🛴', logoAsset: 'assets/images/servicios/whoosh_logo_amarillo.png',

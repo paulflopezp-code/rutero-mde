@@ -258,7 +258,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   void _siguiente() {
     if (_paso == 2 && _intereses.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(t('Elegí al menos un interés', 'Choose at least one interest')),
+        content: Text(t('Elige al menos un interés', 'Choose at least one interest')),
         backgroundColor: RDSColor.accent));
       return;
     }
@@ -364,7 +364,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     } catch (_) {}
 
     final circuitosPromptES = lugaresCircuitosStr.isNotEmpty
-      ? '\n\nLugares reales de circuitos activos en Medellín (bares, restaurantes — podés incluirlos como actividades de noche o gastronomía):\n$lugaresCircuitosStr'
+      ? '\n\nLugares reales de circuitos activos en Medellín (bares, restaurantes — puedes incluirlos como actividades de noche o gastronomía):\n$lugaresCircuitosStr'
       : '';
     final circuitosPromptEN = lugaresCircuitosStr.isNotEmpty
       ? '\n\nReal venues from active circuits in Medellín (bars, restaurants — include them as nightlife or gastronomy activities):\n$lugaresCircuitosStr'
@@ -468,7 +468,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
 
     final promptES = '''
 Sos ValentINA, la IA de turismo de Medellín, Colombia.
-Creá un itinerario personalizado de $_dias día(s) para un viajero con estos datos:
+Crea un itinerario personalizado de $_dias día(s) para un viajero con estos datos:
 - Llegada: ${_formatFecha(_llegada)}, Salida: ${_formatFecha(_salida)}, Hora llegada: $_horaLlegada, Hora salida último día: $_horaSalida
 - Zona alojamiento: $_zonaHotel, Tipo: $_alojamiento
 - Intereses: $interesesStr
@@ -630,7 +630,7 @@ Respond ONLY with valid JSON (no markdown):
                              'BenjamINT saved a plan for you'),
                         style: RDSType.headlineMd.copyWith(
                           color: RDSColor.gold)),
-                      Text(t('Tocá para verlo', 'Tap to view it'),
+                      Text(t('Toca para verlo', 'Tap to view it'),
                         style: RDSType.bodySm),
                     ])),
                     GestureDetector(
@@ -713,7 +713,7 @@ Respond ONLY with valid JSON (no markdown):
                   style: RDSType.headlineMd.copyWith(color: sel ? RDSColor.gold : RDSColor.textPrimary)),
                 Text(n == 1 ? t('Un día perfecto en Medellín','A perfect day') :
                      n == 2 ? t('El clásico fin de semana','The classic weekend') :
-                     n == 3 ? t('Explorá lo mejor','Explore the best') :
+                     n == 3 ? t('Explora lo mejor','Explore the best') :
                               t('Experiencia completa','Full experience'),
                   style: RDSType.bodySm),
               ])),
@@ -820,7 +820,7 @@ Respond ONLY with valid JSON (no markdown):
     final transporteOpts = [
       {'valor': 'Metro',     'emoji': '🚇', 'es': 'Metro',     'en': 'Metro',    'sub': 'Rápido y económico',       'subEN': 'Fast & affordable'},
       {'valor': 'Uber/Taxi', 'emoji': '🚗', 'es': 'Uber/Taxi', 'en': 'Uber/Taxi','sub': 'Puerta a puerta',          'subEN': 'Door-to-door'},
-      {'valor': 'A pie',     'emoji': '🚶', 'es': 'A pie',     'en': 'Walking',  'sub': 'Explorás cada detalle',    'subEN': 'Explore every detail'},
+      {'valor': 'A pie',     'emoji': '🚶', 'es': 'A pie',     'en': 'Walking',  'sub': 'Exploras cada detalle',    'subEN': 'Explore every detail'},
       {'valor': 'Mix',       'emoji': '🔀', 'es': 'Mix',       'en': 'Mix',      'sub': 'Combino según necesite',   'subEN': 'Mix as needed'},
     ];
     final ritmoOpts = [
@@ -951,7 +951,7 @@ Respond ONLY with valid JSON (no markdown):
         style: RDSType3.displayXl.copyWith(fontSize: 28, height: 1.1)),
       const SizedBox(height: RDSSpace.xl),
       Text(t('¿Qué te interesa?', 'What are you into?'), style: RDSType.headlineMd),
-      Text(t('Elegí todos los que quieras', 'Choose as many as you like'), style: RDSType.bodySm),
+      Text(t('Elige todos los que quieras', 'Choose as many as you like'), style: RDSType.bodySm),
       const SizedBox(height: RDSSpace.md),
       Wrap(spacing: 10, runSpacing: 10, children: _interesesOpts.map((op) {
         final label = kLang == 'en' ? op['labelEN']! : op['label']!;
@@ -1297,7 +1297,7 @@ class _PlannerLoadingScreenState extends State<_PlannerLoadingScreen>
   final List<String> _msgs = [
     'ValentINA está revisando tus preferencias...',
     'Calculando distancias desde tu hospedaje...',
-    'Eligiendo las mejores rutas para vos...',
+    'Eligiendo las mejores rutas para ti...',
     'ValentINA está armando tu plan...',
   ];
   final List<String> _msgsEN = [

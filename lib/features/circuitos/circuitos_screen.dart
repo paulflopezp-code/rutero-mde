@@ -13,6 +13,7 @@ import 'dart:ui' as ui;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart' show Gal;
 import 'package:geolocator/geolocator.dart';
@@ -168,7 +169,7 @@ class _PinQRScreenState extends State<PinQRScreen> {
             if (_cargando) ...[
               CircularProgressIndicator(color: widget.colorAccent),
               const SizedBox(height: 16),
-              const Text('Generando tu código QR...',
+              Text(t('Generando tu código QR...', 'Generating your QR code...'),
                 style: TextStyle(color: RDSColor.textMuted, fontSize: 13)),
             ] else if (_yaCanjeado) ...[
               // ── Estado: pin ya canjeado ──
@@ -182,11 +183,11 @@ class _PinQRScreenState extends State<PinQRScreen> {
                 child: Column(children: [
                   const Text('✅', style: TextStyle(fontSize: 56)),
                   const SizedBox(height: 12),
-                  const Text('¡Pin entregado!',
+                  Text(t('¡Pin entregado!', 'Pin delivered!'),
                     style: TextStyle(color: RDSColor.green, fontSize: 20,
                       fontWeight: FontWeight.w900)),
                   const SizedBox(height: 8),
-                  Text('Tu ${info['pin']} ya fue canjeado.\n¡Lucilo con orgullo 🤘!',
+                  Text(t('Tu ${info['pin']} ya fue canjeado.\n¡Lúcelo con orgullo 🤘!', 'Your ${info['pin']} has been redeemed.\nWear it with pride 🤘!'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: RDSColor.textMuted,
                       fontSize: 13, height: 1.5)),
@@ -228,16 +229,18 @@ class _PinQRScreenState extends State<PinQRScreen> {
                   Icon(Icons.info_outline_rounded,
                     color: widget.colorAccent, size: 16),
                   const SizedBox(width: 8),
-                  const Flexible(child: Text(
-                    'Mostrá este QR al bartender para recibir tu pin físico.\n'
+                  Flexible(child: Text(
+                    t('Muestra este QR al bartender para recibir tu pin físico.\n'
                     'Válido por 24 horas · Uso único',
+                    'Show this QR to the bartender to receive your physical pin.\n'
+                    'Valid for 24 hours · Single use'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: RDSColor.textMuted,
                       fontSize: 11, height: 1.5))),
                 ])),
               const SizedBox(height: 12),
               // ID corto para referencia visual
-              Text('Código: ${_tokenId!.substring(0, 8).toUpperCase()}',
+              Text('${t('Código', 'Code')}: ${_tokenId!.substring(0, 8).toUpperCase()}',
                 style: const TextStyle(color: RDSColor.textMuted,
                   fontSize: 10, letterSpacing: 1.5)),
             ] else ...[
@@ -245,7 +248,7 @@ class _PinQRScreenState extends State<PinQRScreen> {
               const Icon(Icons.warning_amber_rounded,
                 color: RDSColor.textMuted, size: 48),
               const SizedBox(height: 12),
-              const Text('No se pudo generar el QR',
+              Text(t('No se pudo generar el QR', 'Could not generate the QR'),
                 style: TextStyle(color: RDSColor.textMuted, fontSize: 14)),
             ],
             const SizedBox(height: 32),
@@ -396,7 +399,7 @@ class _CircuitoCardGrande extends StatelessWidget {
                         color: ArcC.red.withOpacity(0.85),
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(color: ArcC.red)),
-                      child: Text('▶ ACTIVO',
+                      child: Text(t('▶ ACTIVO', '▶ ACTIVE'),
                         style: pxS(5, Colors.white)))),
                   // Badge tipo — estilo arcade
                   Positioned(top: 12, right: 12,
@@ -406,7 +409,7 @@ class _CircuitoCardGrande extends StatelessWidget {
                         color: ArcC.bg2.withOpacity(0.80),
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(color: ArcC.gold.withOpacity(0.6))),
-                      child: Text('⚔ BATALLA',
+                      child: Text(t('⚔ BATALLA', '⚔ BATTLE'),
                         style: pxS(5, ArcC.gold)))),
                   // Número de restaurantes — esquina inferior izquierda
                   Positioned(bottom: 10, left: 12,
@@ -493,7 +496,7 @@ class _CircuitoCardGrande extends StatelessWidget {
                         ]);
                       }),
                   const SizedBox(height: 10),
-                  Text('${c.premioEmoji} ${c.premioNombre}',
+                  Text('${c.premioEmoji} ${c.premioTexto}',
                     maxLines: 2, overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: ArcC.fg, fontSize: 11,
                       fontWeight: FontWeight.w600)),
@@ -551,7 +554,7 @@ class _CircuitoCardGrande extends StatelessWidget {
                 // Imagen de fondo si existe, si no patrón decorativo
                 if (c.imagenAsset.isNotEmpty)
                   Positioned.fill(child: c.imagenAsset.startsWith('http')
-                    ? Image.network(c.imagenAsset, fit: BoxFit.cover,
+                    ? Image(image: CachedNetworkImageProvider(c.imagenAsset), fit: BoxFit.cover,
                         errorBuilder: (ctx, err, stack) {
                           debugPrint('❌ imagenAsset network falla: "${c.imagenAsset}" — $err');
                           return CustomPaint(painter: LeafPatternPainter());
@@ -715,7 +718,7 @@ class _CircuitoCardGrande extends StatelessWidget {
                       ]);
                     }),
                 const SizedBox(height: 10),
-                Text('${c.premioEmoji} ${c.premioNombre}',
+                Text('${c.premioEmoji} ${c.premioTexto}',
                   maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: RDSColor.textPrimary, fontSize: 12,
                     fontWeight: FontWeight.w600)),
@@ -976,9 +979,9 @@ class _RankingPasaporteScreenState extends State<_RankingPasaporteScreen> {
               child: Row(children: [
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('⚔ POWER RANKING', style: pxS(8, ArcC.gold)),
-                  Text('BATALLA DE SUSHI MDE 2027', style: pxS(5, ArcC.red)),
+                  Text(t('BATALLA DE SUSHI MDE 2027', 'SUSHI BATTLE MDE 2027'), style: pxS(5, ArcC.red)),
                 ])),
-                Text('${_fightersRanking.length} LUCHADORES',
+                Text('${_fightersRanking.length} ${t('LUCHADORES', 'FIGHTERS')}',
                   style: pxS(5, ArcC.fg3)),
               ])),
             Container(height: 3,
@@ -1090,8 +1093,8 @@ class _RankingPasaporteScreenState extends State<_RankingPasaporteScreen> {
           child: Row(children: [
             const Icon(Icons.info_outline_rounded, color: Colors.white30, size: 13),
             const SizedBox(width: 6),
-            const Expanded(child: Text(
-              'Explorador con más puntos = check-ins + trivias correctas',
+            Expanded(child: Text(
+              t('Explorador con más puntos = check-ins + trivias correctas', 'Explorer with the most points = check-ins + correct trivia'),
               style: TextStyle(color: Colors.white38, fontSize: 11))),
           ]))),
         // ── Card "Tu posición en el ranking" ─────────────────────────────────
@@ -1127,13 +1130,13 @@ class _RankingPasaporteScreenState extends State<_RankingPasaporteScreen> {
               Text(widget.circuito.tipo == 'musico' ? '🎸' : '🏛️',
                 style: const TextStyle(fontSize: 48)),
               const SizedBox(height: 12),
-              const Text('Sé el primero en explorar',
+              Text(t('Sé el primero en explorar', 'Be the first to explore'),
                 style: TextStyle(color: Colors.white70, fontSize: 15,
                   fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
               Text(widget.circuito.tipo == 'musico'
-                  ? 'Visita bares y acumula puntos'
-                  : 'Visita museos y acumula puntos',
+                  ? t('Visita bares y acumula puntos', 'Visit bars and earn points')
+                  : t('Visita museos y acumula puntos', 'Visit museums and earn points'),
                 style: const TextStyle(color: Colors.white38, fontSize: 12)),
             ])))
         else
@@ -1173,7 +1176,7 @@ class _RankingPasaporteScreenState extends State<_RankingPasaporteScreen> {
                   CircleAvatar(
                     radius: 20,
                     backgroundColor: const Color(0xFF2A3028),
-                    backgroundImage: foto.isNotEmpty ? NetworkImage(foto) : null,
+                    backgroundImage: foto.isNotEmpty ? CachedNetworkImageProvider(foto) : null,
                     child: foto.isEmpty
                         ? Text(nombre.isNotEmpty ? nombre[0].toUpperCase() : 'R',
                             style: TextStyle(color: acento,
@@ -1212,10 +1215,10 @@ class _RankingPasaporteScreenState extends State<_RankingPasaporteScreen> {
                           esRock: esRock, totalSitios: widget.circuito.paradasTotal,
                           listaRock: esRock ? _nivelesRock : null);
                       final String unidad = esRock
-                          ? 'bar${sitiosEntry != 1 ? "es" : ""}'
+                          ? t('bar${sitiosEntry != 1 ? "es" : ""}', 'bar${sitiosEntry != 1 ? "s" : ""}')
                           : esCerveza
-                              ? 'cervecería${sitiosEntry != 1 ? "s" : ""}'
-                              : 'museo${sitiosEntry != 1 ? "s" : ""}';
+                              ? t('cervecería${sitiosEntry != 1 ? "s" : ""}', 'brewer${sitiosEntry != 1 ? "ies" : "y"}')
+                              : t('museo${sitiosEntry != 1 ? "s" : ""}', 'museum${sitiosEntry != 1 ? "s" : ""}');
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1224,7 +1227,7 @@ class _RankingPasaporteScreenState extends State<_RankingPasaporteScreen> {
                             Text(nivel.emoji,
                               style: const TextStyle(fontSize: 11)),
                             const SizedBox(width: 3),
-                            Text(nivel.nombre,
+                            Text(nivel.nombreT,
                               style: TextStyle(
                                 color: acento, fontSize: 10,
                                 fontWeight: FontWeight.w600)),
@@ -1232,15 +1235,15 @@ class _RankingPasaporteScreenState extends State<_RankingPasaporteScreen> {
                           ],
                           Text(sitiosEntry > 0
                               ? '$sitiosEntry $unidad'
-                              : esRock ? 'Sin bares visitados aún'
-                                : esCerveza ? 'Sin cervecerías visitadas aún'
-                                : 'Sin visitas aún',
+                              : esRock ? t('Sin bares visitados aún', 'No bars visited yet')
+                                : esCerveza ? t('Sin cervecerías visitadas aún', 'No breweries visited yet')
+                                : t('Sin visitas aún', 'No visits yet'),
                             style: const TextStyle(color: Colors.white38, fontSize: 10)),
                         ]),
                         if (nivel != null && nivel.descripcion.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 2),
-                            child: Text(nivel.descripcion,
+                            child: Text(nivel.descripcionT,
                               maxLines: 2, overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: Colors.white38, fontSize: 9,
@@ -1307,14 +1310,14 @@ class _RankingMotivacionCard extends StatelessWidget {
       // Sin check-ins aún
       titulo = t('¡Aún no estás en el ranking!', 'You\'re not on the leaderboard yet!');
       subtitulo = t(
-        'Hacé tu primer check-in en un $unidad para aparecer aquí.',
+        'Haz tu primer check-in en un $unidad para aparecer aquí.',
         'Do your first check-in at a $unidad to appear here.');
       icono = Icons.emoji_flags_rounded;
     } else if (ptsSiguiente == null) {
       // Es el #1
-      titulo = t('🏆 Sos el #1 del ranking', '🏆 You\'re #1 on the leaderboard');
+      titulo = t('🏆 Eres el #1 del ranking', '🏆 You\'re #1 on the leaderboard');
       subtitulo = t(
-        '¡Mantené la cima! Seguí visitando $unidad${esRock || esCerveza ? "es" : "s"} y respondiendo trivias.',
+        '¡Mantén la cima! Sigue visitando $unidad${esRock || esCerveza ? "es" : "s"} y respondiendo trivias.',
         'Stay on top! Keep visiting ${unidad}s and answering trivia.');
       icono = Icons.military_tech_rounded;
     } else {
@@ -1322,7 +1325,7 @@ class _RankingMotivacionCard extends StatelessWidget {
       final diff = ptsSiguiente! - ptsActuales;
       titulo = t('Tu posición: #$posicion', 'Your position: #$posicion');
       subtitulo = t(
-        'Estás a $diff pts del puesto anterior. Visitá otro $unidad (+50 pts) o respondé una trivia (+30 pts) para subir.',
+        'Estás a $diff pts del puesto anterior. Visita otro $unidad (+50 pts) o responde una trivia (+30 pts) para subir.',
         'You\'re $diff pts away from the spot above. Visit another $unidad (+50 pts) or answer trivia (+30 pts) to climb.');
       icono = Icons.trending_up_rounded;
     }
@@ -1500,16 +1503,16 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
     final infoPin  = tienePin ? PasaportesService.infoPines[nivel.nombre] : null;
     showRDSDialog(
       context: context,
-      title: '${nivel.emoji} ¡Nuevo nivel!',
+      title: '${nivel.emoji} ${t('¡Nuevo nivel!', 'New level!')}',
       message: nivel.descripcion.isNotEmpty
-          ? '¡Ahora eres ${nivel.nombre}!\n\n"${nivel.descripcion}"'
-              + (tienePin ? '\n\n🎖 ¡Desbloqueaste el ${infoPin!['pin']}!\nMostrá tu QR al bartender para reclamarlo.' : '')
-          : 'Alcanzaste el nivel\n"${nivel.nombre}"\nSeguís explorando Medellín 🎉'
-              + (tienePin ? '\n\n🎖 ¡Desbloqueaste el ${infoPin!['pin']}!\nMostrá tu QR al bartender para reclamarlo.' : ''),
+          ? t('¡Ahora eres ${nivel.nombre}!\n\n"${nivel.descripcion}"', 'You are now ${nivel.nombreT}!\n\n"${nivel.descripcionT}"')
+              + (tienePin ? t('\n\n🎖 ¡Desbloqueaste el ${infoPin!['pin']}!\nMuestra tu QR al bartender para reclamarlo.', '\n\n🎖 You unlocked the ${infoPin!['pin']}!\nShow your QR to the bartender to claim it.') : '')
+          : t('Alcanzaste el nivel\n"${nivel.nombre}"\nSigues explorando Medellín 🎉', 'You reached level\n"${nivel.nombreT}"\nKeep exploring Medellín 🎉')
+              + (tienePin ? t('\n\n🎖 ¡Desbloqueaste el ${infoPin!['pin']}!\nMuestra tu QR al bartender para reclamarlo.', '\n\n🎖 You unlocked the ${infoPin!['pin']}!\nShow your QR to the bartender to claim it.') : ''),
       actions: [
         if (tienePin)
           RDSDialogAction(
-            label: '🎖 Ver mi QR de pin',
+            label: t('🎖 Ver mi QR de pin', '🎖 View my pin QR'),
             isPrimary: true,
             onTap: () {
               Navigator.pop(context);
@@ -1521,7 +1524,7 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
                 baresVisitados: _visitadas));
             }),
         RDSDialogAction(
-          label: tienePin ? 'Después' : '¡A rockear!',
+          label: tienePin ? t('Después', 'Later') : t('¡A rockear!', 'Let\'s rock!'),
           isPrimary: !tienePin,
           onTap: () => Navigator.pop(context)),
       ]);
@@ -1542,11 +1545,11 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
           '${c.premioEmoji} ${c.premioNombre}\n'
           '${_visitadas}/${c.paradasParaPremio} paradas visitadas\n'
           '\n$tags\n'
-          '🌿 Sumate al circuito: $link'
+          '🌿 Súmate al circuito: $link'
         : 'Estoy explorando "${c.nombre}" en Rutero MDE 🗺️\n'
           '${_visitadas}/${c.paradasParaPremio} paradas visitadas\n'
           '\n$tags\n'
-          '🌿 Unite al circuito: $link';
+          '🌿 Únete al circuito: $link';
     final textoEN = _completado
         ? 'I completed the "${c.nombre}" circuit on Rutero MDE! 🏆\n'
           '${c.premioEmoji} ${c.premioNombre}\n'
@@ -1714,7 +1717,7 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
                 // Imagen hero si existe
                 if (c.imagenAsset.isNotEmpty)
                   Positioned.fill(child: c.imagenAsset.startsWith('http')
-                    ? Image.network(c.imagenAsset, fit: BoxFit.cover,
+                    ? Image(image: CachedNetworkImageProvider(c.imagenAsset), fit: BoxFit.cover,
                         errorBuilder: (ctx, err, stack) {
                           debugPrint('❌ imagenAsset hero network falla: "${c.imagenAsset}" — $err');
                           return CustomPaint(painter: LeafPatternPainter());
@@ -1848,7 +1851,7 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
                             ]),
                             const SizedBox(height: 6),
                             Text(
-                              t('Visitá tu primer $primerUnidad para desbloquear tu nivel rockero y aparecer en el ranking.',
+                              t('Visita tu primer $primerUnidad para desbloquear tu nivel rockero y aparecer en el ranking.',
                                 'Visit your first ${esRock ? 'bar' : 'stop'} to unlock your rock level and appear in the ranking.'),
                               style: const TextStyle(color: RDSColor.textMuted,
                                 fontSize: 11, height: 1.4)),
@@ -1861,7 +1864,7 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
                               Text(nivelActual.emoji,
                                 style: const TextStyle(fontSize: 22)),
                               const SizedBox(width: 10),
-                              Expanded(child: Text(nivelActual.nombre,
+                              Expanded(child: Text(nivelActual.nombreT,
                                 style: TextStyle(color: c.colorGradienteA,
                                   fontSize: 13, fontWeight: FontWeight.w800))),
                               if (proximo == null)
@@ -1889,7 +1892,7 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
                                         : (falta != 1 ? 'museos' : 'museo');
                                 return Text(
                                   t('Faltan $falta $unidad para ${proximo.emoji} ${proximo.nombre}',
-                                    '$falta ${esRock ? (falta != 1 ? 'bars' : 'bar') : c.esCerveza ? (falta != 1 ? 'breweries' : 'brewery') : (falta != 1 ? 'stops' : 'stop')} to go for ${proximo.emoji} ${proximo.nombre}'),
+                                    '$falta ${esRock ? (falta != 1 ? 'bars' : 'bar') : c.esCerveza ? (falta != 1 ? 'breweries' : 'brewery') : (falta != 1 ? 'stops' : 'stop')} to go for ${proximo.emoji} ${proximo.nombreT}'),
                                   style: const TextStyle(
                                     color: RDSColor.textMuted, fontSize: 10));
                               }),
@@ -1912,7 +1915,7 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
                                   border: Border.all(
                                     color: c.colorGradienteA.withOpacity(0.18),
                                     width: 0.8)),
-                                child: Text(nivelActual.descripcion,
+                                child: Text(nivelActual.descripcionT,
                                   style: TextStyle(
                                     color: c.colorGradienteA.withOpacity(0.85),
                                     fontSize: 11,
@@ -1965,7 +1968,7 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
                       const SizedBox(width: 10),
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                        Text(c.premioNombre,
+                        Text(c.premioTexto,
                           style: const TextStyle(color: RDSColor.textPrimary,
                             fontSize: 13, fontWeight: FontWeight.w700)),
                         Text(t('Visita ${c.paradasParaPremio} paradas para ganar',
@@ -2240,7 +2243,7 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
                             Icon(Icons.my_location_rounded,
                               size: 10, color: c.colorGradienteA.withOpacity(0.8)),
                             const SizedBox(width: 5),
-                            Text('SIGUIENTE PARADA', style: TextStyle(
+                            Text(t('SIGUIENTE PARADA', 'NEXT STOP'), style: TextStyle(
                               color: c.colorGradienteA,
                               fontSize: 9, fontWeight: FontWeight.w900,
                               fontFamily: 'SpaceGrotesk', letterSpacing: 2.0)),
@@ -2340,7 +2343,7 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
                                   decoration: BoxDecoration(
                                     color: c.colorGradienteA.withOpacity(0.15),
                                     borderRadius: BorderRadius.circular(6)),
-                                  child: Text('EN VIVO', style: TextStyle(
+                                  child: Text(t('EN VIVO', 'LIVE'), style: TextStyle(
                                     color: c.colorGradienteA,
                                     fontSize: 8, fontWeight: FontWeight.w900,
                                     fontFamily: 'SpaceGrotesk', letterSpacing: 1.5))),
@@ -2764,6 +2767,8 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
     final bool esCircuitoCerveza = widget.circuito.esCerveza;
 
     for (final parada in widget.circuito.paradas) {
+      // Sin coordenadas válidas no hay pin (evita marcadores en 0,0)
+      if (parada.lat == 0 && parada.lng == 0) continue;
       final visitado = widget.progreso[parada.id] ?? false;
       // Cerveza: forzar emoji 🍺 en todos los pines
       final String pinEmoji = esCircuitoCerveza ? '🍺' : parada.emoji;
@@ -2790,15 +2795,16 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
         icon: _pinCache[cacheKey]!,
         infoWindow: InfoWindow(
           title: parada.nombre,
-          snippet: visitado ? '✓ Visitado' : 'Sin visitar',
+          snippet: visitado ? t('✓ Visitado', '✓ Visited') : t('Sin visitar', 'Not visited'),
         ),
         onTap: () => setState(() => _paradaSeleccionada = parada),
       ));
     }
 
     // ── Carrusel Rock: paradas con fotoFachada ───────────────────────────────
+    // Todos los bares con coordenadas; los que aún no tienen foto muestran emoji.
     final conFotoRock = widget.circuito.paradas
-        .where((p) => p.fotoFachada.isNotEmpty)
+        .where((p) => !(p.lat == 0 && p.lng == 0))
         .toList();
 
     if (mounted) {
@@ -2819,12 +2825,14 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
   LatLng get _centroMapa {
     if (widget.circuito.esSushi) return const LatLng(6.2200, -75.5750); // centroide MDE
     if (widget.circuito.paradas.isEmpty) return const LatLng(6.2442, -75.5812);
+    final validas = widget.circuito.paradas
+        .where((p) => !(p.lat == 0 && p.lng == 0)).toList();
+    if (validas.isEmpty) return const LatLng(6.2442, -75.5812);
     double sumLat = 0, sumLng = 0;
-    for (final p in widget.circuito.paradas) {
+    for (final p in validas) {
       sumLat += p.lat; sumLng += p.lng;
     }
-    final n = widget.circuito.paradas.length;
-    return LatLng(sumLat / n, sumLng / n);
+    return LatLng(sumLat / validas.length, sumLng / validas.length);
   }
 
   int get _visitadas => widget.progreso.values.where((v) => v).length;
@@ -2894,8 +2902,8 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
                           color: RDSColor.textPrimary,
                           fontSize: 14, fontWeight: FontWeight.w800,
                           fontFamily: (c.tipo == 'musico' || c.esCerveza) ? 'SpaceGrotesk' : null)),
-                      Text('$_visitadas / ${c.paradasTotal} '
-                        '${c.tipo == "musico" ? "bares" : c.esCerveza ? "cervecerías" : "paradas"} visitados',
+                      Text(t('$_visitadas / ${c.paradasTotal} ${c.tipo == "musico" ? "bares" : c.esCerveza ? "cervecerías" : "paradas"} visitados',
+                            '$_visitadas / ${c.paradasTotal} ${c.tipo == "musico" ? "bars" : c.esCerveza ? "breweries" : "stops"} visited'),
                         style: TextStyle(
                           color: (c.tipo == 'musico' || c.esCerveza)
                               ? acento.withOpacity(0.65)
@@ -3012,8 +3020,7 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
                             child: Stack(children: [
                               // Foto del plato
                               Positioned.fill(
-                                child: Image.network(
-                                  f.imagenUrl,
+                                child: Image(image: CachedNetworkImageProvider(f.imagenUrl),
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, __, ___) => Container(
                                     color: RDSColor.surface,
@@ -3148,14 +3155,18 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
                           borderRadius: BorderRadius.circular(15),
                           child: Stack(children: [
                             // Foto de fachada
-                            Positioned.fill(child: Image.network(
-                              bar.fotoFachada,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Container(
-                                color: RDSColor.surface,
-                                child: Center(child: Text(bar.emoji,
-                                  style: const TextStyle(fontSize: 36)))),
-                            )),
+                            Positioned.fill(child: bar.fotoFachada.isEmpty
+                              ? Container(
+                                  color: RDSColor.surface,
+                                  child: Center(child: Text(bar.emoji,
+                                    style: const TextStyle(fontSize: 36))))
+                              : Image(image: CachedNetworkImageProvider(bar.fotoFachada),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Container(
+                                    color: RDSColor.surface,
+                                    child: Center(child: Text(bar.emoji,
+                                      style: const TextStyle(fontSize: 36)))),
+                                )),
                             // Gradiente + info inferior
                             Positioned(
                               bottom: 0, left: 0, right: 0,
@@ -3301,7 +3312,7 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
                           const Icon(Icons.radio_button_unchecked_rounded,
                             color: RDSColor.textMuted, size: 13),
                           const SizedBox(width: 4),
-                          const Text('Sin visitar',
+                          Text(t('Sin visitar', 'Not visited'),
                             style: TextStyle(color: RDSColor.textMuted, fontSize: 11)),
                         ],
                       ]),
@@ -3364,7 +3375,7 @@ class _BannerSponsorCircuito extends StatelessWidget {
         if (logoUrl.isNotEmpty)
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
-            child: Image.network(logoUrl,
+            child: Image(image: CachedNetworkImageProvider(logoUrl),
               width: 32, height: 32, fit: BoxFit.contain,
               errorBuilder: (_, __, ___) =>
                 const Text('🍺', style: TextStyle(fontSize: 22))))
@@ -3397,7 +3408,7 @@ class _BannerSponsorCircuito extends StatelessWidget {
                 fontSize: 12, fontWeight: FontWeight.w800,
                 fontFamily: 'SpaceGrotesk', letterSpacing: -0.3)),
             Text(
-              tagline.isNotEmpty ? tagline : 'La cerveza del rock medellinense 🤘',
+              tagline.isNotEmpty ? tagline : t('La cerveza del rock medellinense 🤘', 'The beer of Medellín rock 🤘'),
               style: TextStyle(color: acento.withOpacity(0.75),
                 fontSize: 10, fontFamily: 'SpaceGrotesk')),
           ])),
@@ -3664,6 +3675,28 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
 
   /// Widget de horario visual para Rock: ilumina el día actual con acento rojo.
   /// Mismo comportamiento que _buildHorariosGrid del Sushi, con acento configurable.
+  /// Formatea una franja de horario: primera letra en mayúscula y, en inglés,
+  /// traduce días ("lunes: cerrado" → "Monday: Closed").
+  String _fmtFranja(String f) {
+    var x = f.trim();
+    if (kLang == 'en') {
+      const dias = {
+        'lunes': 'Monday', 'martes': 'Tuesday', 'miércoles': 'Wednesday', 'miercoles': 'Wednesday',
+        'jueves': 'Thursday', 'viernes': 'Friday', 'sábado': 'Saturday', 'sabado': 'Saturday',
+        'domingo': 'Sunday', 'lun': 'Mon', 'mar': 'Tue', 'mié': 'Wed', 'mie': 'Wed',
+        'jue': 'Thu', 'vie': 'Fri', 'sáb': 'Sat', 'sab': 'Sat', 'dom': 'Sun',
+        'cerrado': 'Closed', 'todos los días': 'Every day',
+      };
+      dias.forEach((es, en) {
+        x = x.replaceAllMapped(
+          RegExp('(?<![A-Za-zÁÉÍÓÚáéíóúñ])' + es + r'(?![A-Za-zÁÉÍÓÚáéíóúñ])', caseSensitive: false),
+          (_) => en);
+      });
+    }
+    if (x.isNotEmpty) x = x[0].toUpperCase() + x.substring(1);
+    return x.replaceAllMapped(RegExp(r'(:\s+)(cerrado)', caseSensitive: false), (m) => '${m[1]}${kLang == 'en' ? 'Closed' : 'Cerrado'}');
+  }
+
   Widget _buildHorarioRock(String horarioRaw, Color acento) {
     final franjas = horarioRaw
         .split(RegExp(r'[,;\n|]'))
@@ -3692,7 +3725,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
         child: Row(children: [
           Icon(Icons.access_time_rounded, color: acento, size: 20),
           const SizedBox(width: 10),
-          Expanded(child: Text(franjas.first,
+          Expanded(child: Text(_fmtFranja(franjas.first),
             style: TextStyle(fontSize: 14, color: RDSColor.textPrimary,
               fontWeight: FontWeight.w600))),
         ]));
@@ -3700,8 +3733,9 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
 
     return Column(children: franjas.asMap().entries.map((entry) {
       final i = entry.key;
-      final franja = entry.value;
-      final esHoy = esHoyFn(franja);
+      final franjaOrig = entry.value;
+      final esHoy = esHoyFn(franjaOrig);
+      final franja = _fmtFranja(franjaOrig);
 
       String diasParte = '';
       String horaParte = franja;
@@ -4125,8 +4159,8 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
   Future<void> _checkInGPS() async {
     if (!_dentroDelRadio || _procesando || _checkinHecho) return;
     if (!kModoDemo && !_dentroDeHorario()) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('El bar está cerrado en este momento. Volvé en horario de apertura.'),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(t('El bar está cerrado en este momento. Vuelve en horario de apertura.', 'The bar is closed right now. Come back during opening hours.')),
         backgroundColor: Colors.deepOrange));
       return;
     }
@@ -4267,8 +4301,8 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
   Future<void> _abrirQRScanner() async {
     if (!_dentroDelRadio || _procesando || _checkinHecho) return;
     if (!kModoDemo && !_dentroDeHorario()) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('El bar está cerrado en este momento. Volvé en horario de apertura.'),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(t('El bar está cerrado en este momento. Vuelve en horario de apertura.', 'The bar is closed right now. Come back during opening hours.')),
         backgroundColor: Colors.deepOrange));
       return;
     }
@@ -4290,7 +4324,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
     if (resultado != widget.parada.id) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('QR no corresponde a ${widget.circuito.tipo == "musico" ? "este bar" : "este museo"}. Intenta de nuevo.'),
+          content: Text(t('QR no corresponde a ${widget.circuito.tipo == "musico" ? "este bar" : "este museo"}. Intenta de nuevo.', 'This QR does not match ${widget.circuito.tipo == "musico" ? "this bar" : "this museum"}. Try again.')),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -4315,7 +4349,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
   Future<void> _checkInKeyword() async {
     if (!_dentroDelRadio || _procesando || _checkinHecho) return;
     if (!kModoDemo && !_dentroDeHorario()) {
-      setState(() => _errorKeyword = 'El bar está cerrado ahora. Volvé en horario de apertura.');
+      setState(() => _errorKeyword = t('El bar está cerrado ahora. Vuelve en horario de apertura.', 'The bar is closed now. Come back during opening hours.'));
       return;
     }
     final keyword = _keywordCtrl.text.trim().toLowerCase();
@@ -4337,7 +4371,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
     if (!esValida) {
       setState(() => _errorKeyword = widget.circuito.tipo == 'musico'
           ? t('Código incorrecto · Pídeselo al bartender después de consumir', 'Wrong code · Ask the bartender after your purchase')
-          : 'Palabra clave incorrecta. Consumí en el bar y pedísela al bartender.');
+          : t('Palabra clave incorrecta. Consume en el bar y pídesela al bartender.', 'Wrong keyword. Order at the bar and ask the bartender for it.'));
       return;
     }
     // ─────────────────────────────────────────────────────────────────────────
@@ -4407,8 +4441,8 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
     if (!kModoDemo && !_dentroDelRadio) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('📍 Debes verificar tu ubicación GPS antes de votar (Paso 1).'),
+          SnackBar(
+            content: Text(t('📍 Debes verificar tu ubicación GPS antes de votar (Paso 1).', '📍 You must verify your GPS location before voting (Step 1).')),
             backgroundColor: Colors.orange,
             duration: Duration(seconds: 3)));
       }
@@ -4441,7 +4475,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Text('⚔️', style: TextStyle(fontSize: 42)),
               const SizedBox(height: 8),
-              const Text('Calificá el plato',
+              Text(t('Califica el plato', 'Rate the dish'),
                 style: TextStyle(color: Colors.white, fontSize: 20,
                   fontWeight: FontWeight.w900)),
               const SizedBox(height: 4),
@@ -4453,7 +4487,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
 
               // ── Slider Presentación ──────────────────────────────────────
               SushiSlider(
-                label: '🍱 Presentación',
+                label: t('🍱 Presentación', '🍱 Presentation'),
                 valor: presentacion,
                 acento: acento,
                 onChange: (v) => setDlg(() => presentacion = v),
@@ -4462,7 +4496,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
 
               // ── Slider Sabor ─────────────────────────────────────────────
               SushiSlider(
-                label: '🌊 Sabor',
+                label: t('🌊 Sabor', '🌊 Taste'),
                 valor: sabor,
                 acento: acento,
                 onChange: (v) => setDlg(() => sabor = v),
@@ -4471,7 +4505,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
 
               // ── Slider Originalidad ──────────────────────────────────────
               SushiSlider(
-                label: '✨ Originalidad',
+                label: t('✨ Originalidad', '✨ Originality'),
                 valor: originalidad,
                 acento: acento,
                 onChange: (v) => setDlg(() => originalidad = v),
@@ -4632,7 +4666,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('⚡ ¡Voto registrado! +$xpVoto XP — PowerScore: $powerScore/10'),
+            content: Text(t('⚡ ¡Voto registrado! +$xpVoto XP — PowerScore: $powerScore/10', '⚡ Vote registered! +$xpVoto XP — PowerScore: $powerScore/10')),
             backgroundColor: widget.circuito.colorGradienteA,
             duration: const Duration(seconds: 3)));
       }
@@ -4640,8 +4674,8 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
       debugPrint('⚠️ _registrarVotoSushi error: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Error al registrar el voto. Intentá de nuevo.'),
+          SnackBar(
+            content: Text(t('Error al registrar el voto. Inténtalo de nuevo.', 'Error registering the vote. Try again.')),
             backgroundColor: Colors.redAccent));
       }
     }
@@ -4724,7 +4758,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text('🏆', style: const TextStyle(fontSize: 56)),
             const SizedBox(height: 12),
-            Text('¡Circuito Completado!',
+            Text(t('¡Circuito Completado!', 'Circuit Completed!'),
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: Colors.white, fontSize: 22,
@@ -4737,8 +4771,10 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                 fontWeight: FontWeight.w600)),
             const SizedBox(height: 16),
             Text(
-              '¡Desbloqueaste la insignia ${c.premioEmoji} y ganaste un pin físico!\n'
+              t('¡Desbloqueaste la insignia ${c.premioEmoji} y ganaste un pin físico!\n'
               '+350 pts + bono de 50 pts añadidos a tu perfil.',
+              'You unlocked the ${c.premioEmoji} badge and won a physical pin!\n'
+              '+350 pts + 50 pts bonus added to your profile.'),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.5)),
             const SizedBox(height: 24),
@@ -4749,7 +4785,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(14)),
-                child: Text('¡Increíble!',
+                child: Text(t('¡Increíble!', 'Awesome!'),
                   style: TextStyle(
                     color: c.colorGradienteA,
                     fontWeight: FontWeight.w800,
@@ -4956,7 +4992,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                       final handle = p.instagram.startsWith('@')
                           ? p.instagram.substring(1) : p.instagram;
                       final uri = Uri.parse('https://www.instagram.com/$handle');
-                      if (await canLaunchUrl(uri)) launchUrl(uri, mode: LaunchMode.externalApplication);
+                      await _abrirRedSocial(uri);
                     }),
                 if (p.tiktok.isNotEmpty) ...[
                   const SizedBox(width: 10),
@@ -4968,7 +5004,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                       final handle = p.tiktok.startsWith('@')
                           ? p.tiktok.substring(1) : p.tiktok;
                       final uri = Uri.parse('https://www.tiktok.com/@$handle');
-                      if (await canLaunchUrl(uri)) launchUrl(uri, mode: LaunchMode.externalApplication);
+                      await _abrirRedSocial(uri);
                     }),
                 ],
                 if (p.whatsappBar.isNotEmpty) ...[
@@ -5114,7 +5150,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                                       const Icon(Icons.check_circle_rounded,
                                         color: RDSColor.green, size: 16),
                                       const SizedBox(width: 6),
-                                      const Text('Misión cumplida +75pts',
+                                      Text(t('Misión cumplida +75pts', 'Mission complete +75pts'),
                                         style: TextStyle(
                                           color: RDSColor.green, fontSize: 13,
                                           fontWeight: FontWeight.w700,
@@ -5286,7 +5322,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                           fontSize: 13, fontWeight: FontWeight.w700)),
                       Text(
                         _dentroDelRadio
-                            ? t('Check-in disponible — ¡validá tu visita!', 'Check-in available — confirm your visit!')
+                            ? t('Check-in disponible — ¡valida tu visita!', 'Check-in available — confirm your visit!')
                             : t('Radio: ${p.radioMetros}m · Toca para actualizar', 'Radius: ${p.radioMetros}m · Tap to refresh'),
                         style: TextStyle(
                           color: _dentroDelRadio
@@ -5315,7 +5351,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                 Expanded(child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Bar cerrado en este momento',
+                    Text(t('Bar cerrado en este momento', 'Bar closed right now'),
                       style: TextStyle(color: Colors.deepOrange, fontSize: 13,
                         fontWeight: FontWeight.w700)),
                     const SizedBox(height: 2),
@@ -5342,12 +5378,12 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(c.tipo == 'musico'
-                        ? 'Bar visitado — ¡seguí el circuito!'
-                        : 'Visita completada — ¡seguí explorando!',
+                        ? t('Bar visitado — ¡sigue el circuito!', 'Bar visited — keep going on the circuit!')
+                        : t('Visita completada — ¡sigue explorando!', 'Visit completed — keep exploring!'),
                       style: const TextStyle(color: RDSColor.green, fontSize: 15,
                         fontWeight: FontWeight.w800, fontFamily: 'SpaceGrotesk')),
                     const SizedBox(height: 2),
-                    Text('+${widget.parada.puntosCheckin} puntos · ${c.tipo == "musico" ? "Este bar ya está completo 🤘" : "Esta parada ya está completa ✓"}',
+                    Text('+${widget.parada.puntosCheckin} ${t('puntos', 'points')} · ${c.tipo == "musico" ? t("Este bar ya está completo 🤘", "This bar is already complete 🤘") : t("Esta parada ya está completa ✓", "This stop is already complete ✓")}',
                       style: TextStyle(color: RDSColor.green.withOpacity(0.7),
                         fontSize: 12, fontWeight: FontWeight.w600)),
                   ])),
@@ -5365,7 +5401,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                     begin: Alignment.centerLeft, end: Alignment.centerRight),
                   borderRadius: BorderRadius.circular(14)),
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text(c.tipo == 'musico' ? 'Ir al siguiente bar' : 'Ir a la siguiente parada',
+                  Text(c.tipo == 'musico' ? t('Ir al siguiente bar', 'Go to the next bar') : t('Ir a la siguiente parada', 'Go to the next stop'),
                     style: const TextStyle(color: Colors.white, fontSize: 15,
                       fontWeight: FontWeight.w800, fontFamily: 'SpaceGrotesk')),
                   const SizedBox(width: 8),
@@ -5397,7 +5433,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                           style: TextStyle(color: acento, fontSize: 15,
                             fontWeight: FontWeight.w800)),
                         const SizedBox(height: 2),
-                        Text(t('Respondé y ganá +30 pts extra · 1 oportunidad',
+                        Text(t('Respondé y gana +30 pts extra · 1 oportunidad',
                           'Answer and earn +30 extra pts · 1 chance'),
                           style: const TextStyle(color: RDSColor.textMuted, fontSize: 12)),
                       ])),
@@ -5420,16 +5456,16 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                   Expanded(child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(_triviaAcertada ? '¡Correcto! Trivia completada' : 'Trivia respondida',
+                      Text(_triviaAcertada ? t('¡Correcto! Trivia completada', 'Correct! Trivia completed') : t('Trivia respondida', 'Trivia answered'),
                         style: TextStyle(
                           color: _triviaAcertada ? RDSColor.green : Colors.redAccent,
                           fontSize: 14, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 2),
                       Text(_triviaAcertada
-                          ? '+30 pts bonus ganados 🎉'
+                          ? t('+30 pts bonus ganados 🎉', '+30 bonus pts earned 🎉')
                           : c.tipo == 'musico'
-                              ? '¡Seguí conociendo el bar!'
-                              : '¡Seguí aprendiendo del museo!',
+                              ? t('¡Sigue conociendo el bar!', 'Keep getting to know the bar!')
+                              : t('¡Sigue aprendiendo del museo!', 'Keep learning about the museum!'),
                         style: TextStyle(
                           color: (_triviaAcertada
                               ? RDSColor.green : Colors.redAccent).withOpacity(0.7),
@@ -5457,11 +5493,11 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                     const Text('⚔️', style: TextStyle(fontSize: 28)),
                     const SizedBox(width: 12),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('¡Calificá el plato!',
+                      Text(t('¡Califica el plato!', 'Rate the dish!'),
                         style: TextStyle(color: Colors.white, fontSize: 15,
                           fontWeight: FontWeight.w800)),
                       const SizedBox(height: 2),
-                      Text('Presentación · Sabor · Originalidad  •  +100 XP',
+                      Text(t('Presentación · Sabor · Originalidad  •  +100 XP', 'Presentation · Taste · Originality  •  +100 XP'),
                         style: TextStyle(color: acento.withOpacity(0.8),
                           fontSize: 12, fontWeight: FontWeight.w600)),
                     ])),
@@ -5479,7 +5515,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                   Row(children: [
                     const Text('⚡', style: TextStyle(fontSize: 20)),
                     const SizedBox(width: 8),
-                    Text('Voto registrado',
+                    Text(t('Voto registrado', 'Vote registered'),
                       style: TextStyle(color: acento, fontSize: 14,
                         fontWeight: FontWeight.w800)),
                     const Spacer(),
@@ -5529,7 +5565,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                 decoration: InputDecoration(
                   hintText: c.tipo == 'musico'
                       ? t('Código del bartender...', 'Bartender code...')
-                      : 'Código de visita...',
+                      : t('Código de visita...', 'Visit code...'),
                   hintStyle: RDSType.bodyMd,
                   filled: true, fillColor: RDSColor.surface,
                   border: OutlineInputBorder(
@@ -5567,8 +5603,8 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                 const SizedBox(width: 10),
                 Expanded(child: Text(
                   c.tipo == 'musico'
-                      ? t('1. Consumí en el bar  ·  2. Pedí la palabra clave al bartender  ·  3. Ingresála aquí para validar tu visita 🤘', '1. Order at the bar  ·  2. Ask the bartender for the weekly keyword  ·  3. Enter it here to validate your visit 🤘')
-                      : 'Solicitá el código de visita en la recepción del museo.',
+                      ? t('1. Consume en el bar  ·  2. Pide la palabra clave al bartender  ·  3. Ingrésala aquí para validar tu visita 🤘', '1. Order at the bar  ·  2. Ask the bartender for the weekly keyword  ·  3. Enter it here to validate your visit 🤘')
+                      : t('Solicita el código de visita en la recepción del museo.', 'Ask for the visit code at the museum reception.'),
                   style: TextStyle(
                     color: RDSColor.textMuted, fontSize: 12,
                     fontFamily: c.tipo == 'musico' ? 'SpaceGrotesk' : null))),
@@ -5625,8 +5661,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                       controller: _pageCtrl,
                       itemCount: fotos.length,
                       onPageChanged: (i) => setState(() => _fotoActual = i),
-                      itemBuilder: (_, i) => Image.network(
-                        fotos[i],
+                      itemBuilder: (_, i) => Image(image: CachedNetworkImageProvider(fotos[i]),
                         width: double.infinity,
                         height: 200,
                         fit: BoxFit.cover,
@@ -5698,14 +5733,17 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: _colorBeneficio(p.beneficioPasaporte).withOpacity(0.5))),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.local_offer_rounded,
-                    size: 11, color: _colorBeneficio(p.beneficioPasaporte)),
+                child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(Icons.local_offer_rounded,
+                      size: 11, color: _colorBeneficio(p.beneficioPasaporte))),
                   const SizedBox(width: 5),
-                  Text(_labelBeneficio(p.beneficioPasaporte),
+                  Flexible(child: Text(_labelBeneficio(p.beneficioPasaporte),
+                    softWrap: true,
                     style: TextStyle(color: _colorBeneficio(p.beneficioPasaporte),
                       fontSize: 12, fontWeight: FontWeight.w700,
-                      fontFamily: 'SpaceGrotesk')),
+                      fontFamily: 'SpaceGrotesk'))),
                 ])),
             ],
           ])),
@@ -5792,8 +5830,8 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
       setState(() => _generandoMision = false);
 
       if (archivoFinal == null) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('No se pudo procesar la foto. Intentá de nuevo.'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(t('No se pudo procesar la foto. Inténtalo de nuevo.', 'Could not process the photo. Try again.')),
           backgroundColor: Colors.red));
         return;
       }
@@ -5946,7 +5984,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
               color: RDSColor.textMuted.withOpacity(0.3),
               borderRadius: BorderRadius.circular(2)))),
           const SizedBox(height: 10),
-          const Text('MISIÓN CUMPLIDA 🤘',
+          Text(t('MISIÓN CUMPLIDA 🤘', 'MISSION COMPLETE 🤘'),
             style: TextStyle(fontFamily: 'SpaceGrotesk', fontSize: 11,
               fontWeight: FontWeight.w700, letterSpacing: 2.0,
               color: RDSColor.textMuted)),
@@ -6055,11 +6093,11 @@ Color _colorBeneficio(String b) {
 
 String _labelBeneficio(String b) {
   switch (b) {
-    case 'gratuito':           return '🎫 Entrada gratuita';
-    case 'ingreso_2x1':        return '🎟️ 2x1 con pasaporte';
-    case 'tarifa_preferencial': return '💰 Tarifa especial';
-    case 'aporte_voluntario':  return '🤝 Aporte voluntario';
-    case 'mixto':              return '🎁 Beneficio mixto';
+    case 'gratuito':           return t('🎫 Entrada gratuita', '🎫 Free admission');
+    case 'ingreso_2x1':        return t('🎟️ 2x1 con pasaporte', '🎟️ 2x1 with passport');
+    case 'tarifa_preferencial': return t('💰 Tarifa especial', '💰 Special rate');
+    case 'aporte_voluntario':  return t('🤝 Aporte voluntario', '🤝 Voluntary donation');
+    case 'mixto':              return t('🎁 Beneficio mixto', '🎁 Mixed benefit');
     default:                   return b;
   }
 }
@@ -6124,7 +6162,7 @@ class _Top3RockerosPreviewState extends State<_Top3RockerosPreview> {
               fontWeight: FontWeight.w800, letterSpacing: 0.5,
               fontFamily: 'SpaceGrotesk')),
             const Spacer(),
-            Text('Ver todo', style: TextStyle(
+            Text(t('Ver todo', 'See all'), style: TextStyle(
               color: acento.withOpacity(0.7), fontSize: 10,
               fontWeight: FontWeight.w600)),
             const SizedBox(width: 2),
@@ -6153,7 +6191,7 @@ class _Top3RockerosPreviewState extends State<_Top3RockerosPreview> {
                 CircleAvatar(
                   radius: 15,
                   backgroundColor: RDSColor.surface,
-                  backgroundImage: foto.isNotEmpty ? NetworkImage(foto) : null,
+                  backgroundImage: foto.isNotEmpty ? CachedNetworkImageProvider(foto) : null,
                   child: foto.isEmpty
                       ? Text(nombre.isNotEmpty ? nombre[0].toUpperCase() : 'R',
                           style: TextStyle(color: acento, fontSize: 11,
@@ -6167,7 +6205,7 @@ class _Top3RockerosPreviewState extends State<_Top3RockerosPreview> {
                       fontSize: 12, fontWeight: FontWeight.w700,
                       fontFamily: 'SpaceGrotesk')),
                   if (nivel != null)
-                    Text('${nivel.emoji} ${nivel.nombre} · $bars bars',
+                    Text('${nivel.emoji} ${nivel.nombreT} · $bars bars',
                       style: const TextStyle(color: RDSColor.textMuted, fontSize: 10)),
                 ])),
                 Text('$pts',
@@ -6629,4 +6667,18 @@ class _PasBtnCheckIn extends StatelessWidget {
                   fontSize: 14, fontWeight: FontWeight.w800,
                   fontFamily: esRock ? 'SpaceGrotesk' : null))));
   }
+}
+
+
+/// Abre un enlace de red social: primero intenta la app instalada
+/// (TikTok / Instagram) y, si no hay app que lo maneje, usa el navegador.
+Future<void> _abrirRedSocial(Uri url) async {
+  try {
+    final enApp = await launchUrl(url,
+        mode: LaunchMode.externalNonBrowserApplication);
+    if (enApp) return;
+  } catch (_) {}
+  try {
+    await launchUrl(url, mode: LaunchMode.externalApplication);
+  } catch (_) {}
 }

@@ -36,6 +36,7 @@ import 'dart:ui' as ui;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -326,7 +327,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     tp.paint(c, Offset((w-tp.width)/2, (w/2-tp.height)/2));
     if (count > 0) {
       final label = TextPainter(
-        text: TextSpan(text: '$count RUTAS',
+        text: TextSpan(text: t('$count RUTAS', '$count ROUTES'),
           style: const TextStyle(fontSize: 11, color: Colors.white,
             fontWeight: FontWeight.w800, letterSpacing: 0.5)),
         textDirection: TextDirection.ltr)..layout();
@@ -780,7 +781,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: RDSColor.textPrimary)),
           const SizedBox(height: 4),
           Text(
-            t('1. Descargá la app Whoosh\n2. Escaneá el código QR de la patineta\n3. Disfrutá tu recorrido\n4. Dejá la patineta en cualquier zona permitida',
+            t('1. Descarga la app Whoosh\n2. Escanea el código QR de la patineta\n3. Disfruta tu recorrido\n4. Deja la patineta en cualquier zona permitida',
               '1. Download the Whoosh app\n2. Scan the QR code on the scooter\n3. Enjoy your ride\n4. Leave the scooter in any permitted zone'),
             style: const TextStyle(fontSize: 12, color: RDSColor.textMuted, height: 1.6)),
           const SizedBox(height: 16),
@@ -844,13 +845,17 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFF0066CC).withOpacity(0.2))),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('¿Cómo usar EnCicla?',
+              Text(t('¿Cómo usar EnCicla?', 'How to use EnCicla?'),
                   style: TextStyle(color: RDSColor.textPrimary, fontSize: 13, fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
-              const Text('1. Registrate en encicla.gov.co o en Parque de los Deseos\n'
-                  '2. Cargá saldo en la estación automática\n'
-                  '3. Acercá tu tarjeta — ¡30 min gratis al día!\n'
-                  '4. Devolvé en cualquier estación EnCicla',
+              Text(t('1. Regístrate en encicla.gov.co o en Parque de los Deseos\n'
+                  '2. Carga saldo en la estación automática\n'
+                  '3. Acerca tu tarjeta — ¡30 min gratis al día!\n'
+                  '4. Devuelve en cualquier estación EnCicla',
+                  '1. Sign up at encicla.gov.co or at Parque de los Deseos\n'
+                  '2. Add credit at the automatic station\n'
+                  '3. Tap your card — 30 free minutes a day!\n'
+                  '4. Return the bike at any EnCicla station'),
                   style: TextStyle(color: RDSColor.textMuted, fontSize: 12, height: 1.6)),
             ])),
           const SizedBox(height: 12),
@@ -1851,7 +1856,7 @@ class _MisFotosScreenState extends State<MisFotosScreen> {
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(colors: [RDSColor.green, RDSColor.gold]),
                             borderRadius: BorderRadius.circular(RDSRadius.xl)),
-                          child: const Text('EXPLORAR RUTAS',
+                          child: Text(t('EXPLORAR RUTAS', 'EXPLORE ROUTES'),
                             style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)))),
                     ]));
 
@@ -1944,7 +1949,7 @@ class _MisFotosScreenState extends State<MisFotosScreen> {
                                 child: Stack(fit: StackFit.expand, children: [
                                   // Foto: URL real > archivo local > placeholder
                                   url != null
-                                    ? Image.network(url, fit: BoxFit.cover,
+                                    ? Image(image: CachedNetworkImageProvider(url), fit: BoxFit.cover,
                                         loadingBuilder: (_, child, progress) => progress == null
                                           ? child
                                           : Container(color: RDSColor.surface,
@@ -2010,7 +2015,7 @@ class _MisFotosScreenState extends State<MisFotosScreen> {
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Text(emoji, style: const TextStyle(fontSize: 40)),
         const SizedBox(height: 8),
-        const Text('📸 Foto demo', style: TextStyle(color: RDSColor.textMuted, fontSize: 10)),
+        Text(t('📸 Foto demo', '📸 Demo photo'), style: TextStyle(color: RDSColor.textMuted, fontSize: 10)),
       ]));
   }
 
@@ -2043,7 +2048,7 @@ class _MisFotosScreenState extends State<MisFotosScreen> {
                   if (localPath != null && localPath.isNotEmpty && File(localPath).existsSync()) {
                     return Image.file(File(localPath), fit: BoxFit.cover, width: double.infinity);
                   } else if (url != null) {
-                    return Image.network(url, fit: BoxFit.cover, width: double.infinity,
+                    return Image(image: CachedNetworkImageProvider(url), fit: BoxFit.cover, width: double.infinity,
                       errorBuilder: (_, __, ___) => _placeholderFoto(emoji, acento));
                   }
                   return _placeholderFoto(emoji, acento);
@@ -2075,7 +2080,7 @@ class _MisFotosScreenState extends State<MisFotosScreen> {
                     color: RDSColor.green.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: RDSColor.green.withOpacity(0.5))),
-                  child: const Center(child: Text('↗️ Compartir',
+                  child: Center(child: Text(t('↗️ Compartir', '↗️ Share'),
                     style: TextStyle(color: RDSColor.green, fontWeight: FontWeight.w700)))))),
             const SizedBox(width: 12),
             Expanded(
@@ -2086,7 +2091,7 @@ class _MisFotosScreenState extends State<MisFotosScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(0.08),
                     borderRadius: BorderRadius.circular(14)),
-                  child: const Center(child: Text('✕ Cerrar',
+                  child: Center(child: Text(t('✕ Cerrar', '✕ Close'),
                     style: TextStyle(color: RDSColor.textMuted, fontWeight: FontWeight.w700)))))),
           ])),
       ]))));
@@ -2245,7 +2250,7 @@ class _PremioCardState extends State<_PremioCard> {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Text(widget.ruta['personaje'] ?? '🏅', style: const TextStyle(fontSize: 16)),
               const SizedBox(width: 6),
-              Text('Insignia: ${widget.ruta['insignia'] ?? ''}',
+              Text('${t('Insignia', 'Badge')}: ${widget.ruta['insignia'] ?? ''}',
                 style: TextStyle(color: acento, fontSize: 12, fontWeight: FontWeight.w700)),
             ])),
         Text(t('Has visitado los ${widget.totalSitios} sitios de esta ruta','You visited all ${widget.totalSitios} spots on this route'),
@@ -2260,7 +2265,7 @@ class _PremioCardState extends State<_PremioCard> {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: RDSColor.gold.withOpacity(0.3))),
           child: Column(children: [
-            const Text('CÓDIGO DE PREMIO',
+            Text(t('CÓDIGO DE PREMIO', 'REWARD CODE'),
               style: TextStyle(color: RDSColor.textMuted, fontSize: 10, letterSpacing: 2)),
             const SizedBox(height: 10),
             // Código alfanumérico
@@ -2292,7 +2297,7 @@ class _PremioCardState extends State<_PremioCard> {
                   dataModuleShape: QrDataModuleShape.square,
                   color: Colors.black))),
             const SizedBox(height: 10),
-            const Text('Muestra este QR al aliado para reclamar tu premio',
+            Text(t('Muestra este QR al aliado para reclamar tu premio', 'Show this QR to the partner to claim your reward'),
               textAlign: TextAlign.center,
               style: TextStyle(color: RDSColor.textMuted, fontSize: 11)),
           ])),
@@ -2308,7 +2313,7 @@ class _PremioCardState extends State<_PremioCard> {
             Text(widget.ruta['emoji']?.toString() ?? '🗺️', style: const TextStyle(fontSize: 28)),
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Tu premio', style: TextStyle(color: RDSColor.textMuted, fontSize: 10)),
+              Text(t('Tu premio', 'Your reward'), style: TextStyle(color: RDSColor.textMuted, fontSize: 10)),
               Text((widget.ruta['premio'] ?? '').toString(),
                 style: const TextStyle(color: RDSColor.gold, fontSize: 12,
                   fontWeight: FontWeight.w600, height: 1.4)),
@@ -2323,11 +2328,11 @@ class _PremioCardState extends State<_PremioCard> {
             color: RDSColor.card,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: Colors.white.withOpacity(0.06))),
-          child: const Row(children: [
+          child: Row(children: [
             Text('ℹ️', style: TextStyle(fontSize: 16)),
             SizedBox(width: 8),
             Expanded(child: Text(
-              'El código tiene validez de 30 días. Preséntalo en el establecimiento aliado junto con tu nombre.',
+              t('El código tiene validez de 30 días. Preséntalo en el establecimiento aliado junto con tu nombre.', 'The code is valid for 30 days. Present it at the partner venue together with your name.'),
               style: TextStyle(color: RDSColor.textMuted, fontSize: 11, height: 1.4))),
           ])),
 
@@ -3806,7 +3811,7 @@ class _CardCodigoAliado extends StatelessWidget {
           Center(child: Text(
             kLang == 'en'
               ? 'Show this QR at Mobiplab — Calle 50 N° 55-50, 2nd floor'
-              : 'Mostrá este QR en Mobiplab · Calle 50 N° 55-50 piso 2',
+              : 'Muestra este QR en Mobiplab · Calle 50 N° 55-50 piso 2',
             style: const TextStyle(color: RDSColor.textMuted, fontSize: 10),
             textAlign: TextAlign.center)),
         ],

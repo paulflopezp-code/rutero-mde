@@ -40,9 +40,16 @@ class PasaportesService {
             .collection('circuitos_festivales')
             .doc(doc.id)
             .collection('paradas')
-            .orderBy('orden')
             .get();
-        final paradas = paradasSnap.docs
+        // orderBy('orden') en Firestore EXCLUYE los docs sin ese campo (bares
+        // aprobados sin `orden` desaparecían). Se ordena en Dart: sin orden → al final.
+        final docsOrdenados = paradasSnap.docs.toList()
+          ..sort((a, b) {
+            final oa = (a.data()['orden'] as num?)?.toInt() ?? 9999;
+            final ob = (b.data()['orden'] as num?)?.toInt() ?? 9999;
+            return oa.compareTo(ob);
+          });
+        final paradas = docsOrdenados
             .map((p) => ParadaCircuito.fromFirestore(p.id, p.data()))
             .toList();
         circuitos.add(CircuitoFestival.fromFirestore(doc.id, d, paradas));

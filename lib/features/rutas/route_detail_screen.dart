@@ -183,7 +183,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     _completados = widget.progresoInicial;
     final nombre = widget.ruta['nombre'] ?? '';
     final tipRuta = (kLang == 'en' ? kTipsPorRutaEN[nombre] : null) ?? kTipsPorRuta[nombre] ??
-      t('¡Bienvenido a esta ruta! Explorá cada sitio y ganá puntos. 🗺️',
+      t('¡Bienvenido a esta ruta! Explora cada sitio y gana puntos. 🗺️',
         'Welcome to this route! Explore each spot and earn points. 🗺️');
     _tipActual = tipRuta;
     _poseActual = 'señalando';
@@ -208,7 +208,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         if (mounted) setState(() {
           _mostrarTipAvatar = true;
           _tipActual = t(
-            '🌺 ¡Bienvenido a la Feria de las Flores! Podés hacer los sitios en cualquier orden. Tocá cualquiera, validá con GPS y tomá tu foto. Al completar todos ganás tu insignia. ¡A explorar!',
+            '🌺 ¡Bienvenido a la Feria de las Flores! Puedes hacer los sitios en cualquier orden. Toca cualquiera, valida con GPS y tomá tu foto. Al completar todos ganás tu insignia. ¡A explorar!',
             '🌺 Welcome to the Flower Festival! You can visit the sites in any order. Tap any one, validate with GPS and take your photo. Complete them all to earn your badge. Let\'s explore!');
           _poseActual = 'señalando';
         });
@@ -886,7 +886,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                     color: RDSColor.textPrimary), textAlign: TextAlign.center),
                 const SizedBox(height: 8),
                 Text(t('Los sitios de esta ruta estarán disponibles muy pronto. '
-                       'Mientras tanto, explorá el mapa y la descripción.',
+                       'Mientras tanto, explora el mapa y la descripción.',
                        'The spots for this route will be available soon. '
                        'In the meantime, explore the map and description.'),
                   style: const TextStyle(fontSize: 13, color: RDSColor.textMuted, height: 1.5),
@@ -1350,7 +1350,7 @@ class MisionEpicaCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: RDSColor.gold.withOpacity(0.25),
               borderRadius: BorderRadius.circular(12)),
-            child: Text('+$puntos pts',
+            child: Text('+$puntos ${t('pts', 'pts')}',
               style: const TextStyle(color: RDSColor.gold, fontSize: 12, fontWeight: FontWeight.w800)),
           ),
         ]),
@@ -1660,7 +1660,7 @@ class _PremioCardState extends State<_PremioCard> {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Text(widget.ruta['personaje'] ?? '🏅', style: const TextStyle(fontSize: 16)),
               const SizedBox(width: 6),
-              Text('Insignia: ${widget.ruta['insignia'] ?? ''}',
+              Text('${t('Insignia', 'Badge')}: ${widget.ruta['insignia'] ?? ''}',
                 style: TextStyle(color: acento, fontSize: 12, fontWeight: FontWeight.w700)),
             ])),
         Text(t('Has visitado los ${widget.totalSitios} sitios de esta ruta','You visited all ${widget.totalSitios} spots on this route'),
@@ -1673,7 +1673,7 @@ class _PremioCardState extends State<_PremioCard> {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: RDSColor.gold.withOpacity(0.3))),
           child: Column(children: [
-            const Text('CÓDIGO DE PREMIO',
+            Text(t('CÓDIGO DE PREMIO', 'REWARD CODE'),
               style: TextStyle(color: RDSColor.textMuted, fontSize: 10, letterSpacing: 2)),
             const SizedBox(height: 10),
             Container(
@@ -1703,7 +1703,7 @@ class _PremioCardState extends State<_PremioCard> {
                   dataModuleShape: QrDataModuleShape.square,
                   color: Colors.black))),
             const SizedBox(height: 10),
-            const Text('Muestra este QR al aliado para reclamar tu premio',
+            Text(t('Muestra este QR al aliado para reclamar tu premio', 'Show this QR to the partner to claim your reward'),
               textAlign: TextAlign.center,
               style: TextStyle(color: RDSColor.textMuted, fontSize: 11)),
           ])),
@@ -1717,7 +1717,7 @@ class _PremioCardState extends State<_PremioCard> {
             Text(widget.ruta['emoji']?.toString() ?? '🗺️', style: const TextStyle(fontSize: 28)),
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Tu premio', style: TextStyle(color: RDSColor.textMuted, fontSize: 10)),
+              Text(t('Tu premio', 'Your reward'), style: TextStyle(color: RDSColor.textMuted, fontSize: 10)),
               Text((widget.ruta['premio'] ?? '').toString(),
                 style: const TextStyle(color: RDSColor.gold, fontSize: 12,
                   fontWeight: FontWeight.w600, height: 1.4)),
@@ -1730,11 +1730,11 @@ class _PremioCardState extends State<_PremioCard> {
             color: RDSColor.card,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: Colors.white.withOpacity(0.06))),
-          child: const Row(children: [
+          child: Row(children: [
             Text('ℹ️', style: TextStyle(fontSize: 16)),
             SizedBox(width: 8),
             Expanded(child: Text(
-              'El código tiene validez de 30 días. Preséntalo en el establecimiento aliado junto con tu nombre.',
+              t('El código tiene validez de 30 días. Preséntalo en el establecimiento aliado junto con tu nombre.', 'The code is valid for 30 days. Present it at the partner venue together with your name.'),
               style: TextStyle(color: RDSColor.textMuted, fontSize: 11, height: 1.4))),
           ])),
         Builder(builder: (_) {
@@ -2308,7 +2308,7 @@ class _CompraScreenState extends State<CompraScreen> {
         await launchUrl(urlWompi, mode: LaunchMode.externalApplication);
         if (mounted) _mostrarEsperandoPago(referencia);
       } else {
-        throw Exception('No se pudo abrir Wompi');
+        throw Exception(t('No se pudo abrir Wompi', 'Could not open Wompi'));
       }
     } catch (e) {
       setState(() => _procesando = false);
@@ -2332,7 +2332,7 @@ class _CompraScreenState extends State<CompraScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Text('🔒', style: TextStyle(fontSize: 48)),
             const SizedBox(height: 12),
-            const Text('PAGO EN PROCESO',
+            Text(t('PAGO EN PROCESO', 'PAYMENT IN PROGRESS'),
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900,
                 color: RDSColor.gold, letterSpacing: 2)),
             const SizedBox(height: 8),
@@ -2546,10 +2546,10 @@ class _CompraScreenState extends State<CompraScreen> {
               style: const TextStyle(color: RDSColor.textMuted, fontSize: 11, letterSpacing: 2)),
             const SizedBox(height: 10),
             ...[
-              {'id': 'nequi', 'emoji': '📱', 'nombre': 'Nequi', 'sub': 'Pago inmediato desde tu app'},
-              {'id': 'daviplata', 'emoji': '💜', 'nombre': 'Daviplata', 'sub': 'Rápido y seguro'},
-              {'id': 'pse', 'emoji': '🏦', 'nombre': 'PSE', 'sub': 'Débito bancario en línea'},
-              {'id': 'tarjeta', 'emoji': '💳', 'nombre': 'Tarjeta débito/crédito', 'sub': 'Visa, Mastercard, Amex'},
+              {'id': 'nequi', 'emoji': '📱', 'nombre': 'Nequi', 'sub': t('Pago inmediato desde tu app', 'Instant payment from your app')},
+              {'id': 'daviplata', 'emoji': '💜', 'nombre': 'Daviplata', 'sub': t('Rápido y seguro', 'Fast and secure')},
+              {'id': 'pse', 'emoji': '🏦', 'nombre': 'PSE', 'sub': t('Débito bancario en línea', 'Online bank debit')},
+              {'id': 'tarjeta', 'emoji': '💳', 'nombre': t('Tarjeta débito/crédito', 'Debit/credit card'), 'sub': 'Visa, Mastercard, Amex'},
             ].map((m) => GestureDetector(
               onTap: () => setState(() => _metodoPago = m['id']!),
               child: Container(

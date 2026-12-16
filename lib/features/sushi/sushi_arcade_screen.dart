@@ -10,6 +10,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart' show rootBundle, SystemChrome, DeviceOrientation;
 import 'package:gal/gal.dart' show Gal;
 import 'package:geolocator/geolocator.dart';
@@ -311,13 +312,13 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
 
 
   // ── Ticket XP por acción ──────────────────────────────────────────────────
-  static const _xpGuia = [
-    ('📍', 'Check-in GPS en restaurante', '+100 XP'),
-    ('⭐', 'Calificar el plato (3 dimensiones)', '+150 XP'),
-    ('📸', 'Foto de tu experiencia con marca de agua', '+100 XP'),
-    ('🏁', 'Completar los 10 restaurantes', '+500 XP'),
-    ('🔗', 'Compartir en redes sociales', '+50 XP'),
-    ('🏆', 'Liderar el jurado popular', '+200 XP'),
+  List<(String, String, String)> get _xpGuia => [
+    ('📍', t('Check-in GPS en restaurante', 'GPS check-in at restaurant'), '+100 XP'),
+    ('⭐', t('Calificar el plato (3 dimensiones)', 'Rate the dish (3 dimensions)'), '+150 XP'),
+    ('📸', t('Foto de tu experiencia con marca de agua', 'Photo of your experience with watermark'), '+100 XP'),
+    ('🏁', t('Completar los 10 restaurantes', 'Complete all 10 restaurants'), '+500 XP'),
+    ('🔗', t('Compartir en redes sociales', 'Share on social media'), '+50 XP'),
+    ('🏆', t('Liderar el jurado popular', 'Lead the popular jury'), '+200 XP'),
   ];
 
   @override
@@ -372,7 +373,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
   // ── Ticker superior ───────────────────────────────────────────────────────
   Widget _buildTicker() {
     final nFighters = _fighters.isNotEmpty ? '${_fighters.length}' : '?';
-    final msg = '⚔ BATALLA DE SUSHI · MDE 2027 ⚔  ★ $nFighters COMPETIDORES · VOTA · GANA XP ★  ⚔ GPS + FOTO CON MARCA DE AGUA ⚔  ★ RUTERO MDE · CRÉAME ALCALDÍA ★  ';
+    final msg = t('⚔ BATALLA DE SUSHI · MDE 2027 ⚔  ★ $nFighters COMPETIDORES · VOTA · GANA XP ★  ⚔ GPS + FOTO CON MARCA DE AGUA ⚔  ★ RUTERO MDE · CRÉAME ALCALDÍA ★  ', '⚔ SUSHI BATTLE · MDE 2027 ⚔  ★ $nFighters COMPETITORS · VOTE · WIN XP ★  ⚔ GPS + WATERMARKED PHOTO ⚔  ★ RUTERO MDE · CRÉAME ALCALDÍA ★  ');
     return Container(
       height: 24,
       color: ArcC.red,
@@ -403,9 +404,9 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
         ])),
         const SizedBox(height: 8),
         Wrap(spacing: 5, runSpacing: 4, children: [
-          _chip('⚔ ${_fighters.length} RIVALES', ArcC.red),
-          _chip('GPS VALIDADO', ArcC.cyan),
-          _chip(widget.circuito.esActivo ? 'EN BATALLA' : 'PRÓXIMAMENTE', ArcC.green, blink: true),
+          _chip(t('⚔ ${_fighters.length} RIVALES', '⚔ ${_fighters.length} RIVALS'), ArcC.red),
+          _chip(t('GPS VALIDADO', 'GPS VERIFIED'), ArcC.cyan),
+          _chip(widget.circuito.esActivo ? t('EN BATALLA', 'IN BATTLE') : t('PRÓXIMAMENTE', 'COMING SOON'), ArcC.green, blink: true),
           _chip('MEDELLÍN', ArcC.gold),
         ]),
       ]));
@@ -446,7 +447,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
 
   // ── TabBar arcade ─────────────────────────────────────────────────────────
   Widget _buildTabBar() {
-    const labels = ['⭐ XP', '⚔ ARENA', 'RANKING', 'JURADO'];
+    final labels = ['⭐ XP', '⚔ ARENA', 'RANKING', t('JURADO', 'JURY')];
     return Container(
       color: ArcC.bg2,
       child: TabBar(
@@ -471,7 +472,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
       mainAxisSize: MainAxisSize.min,
       children: [
         FadeTransition(opacity: _blinkAnim,
-          child: Text('CARGANDO\nBATALLA...', style: pxS(10, ArcC.red),
+          child: Text(t('CARGANDO\nBATALLA...', 'LOADING\nBATTLE...'), style: pxS(10, ArcC.red),
             textAlign: TextAlign.center)),
         const SizedBox(height: 20),
         const CircularProgressIndicator(color: ArcC.gold, strokeWidth: 2),
@@ -492,7 +493,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
           Text('INSCRIPCIONES\nABIERTAS', style: pxS(14, ArcC.red),
             textAlign: TextAlign.center),
           const SizedBox(height: 8),
-          Text('LOS FIGHTERS SE REVELARÁN\nPRÓXIMAMENTE', style: pxS(6, ArcC.fg3),
+          Text(t('LOS FIGHTERS SE REVELARÁN\nPRÓXIMAMENTE', 'THE FIGHTERS WILL BE\nREVEALED SOON'), style: pxS(6, ArcC.fg3),
             textAlign: TextAlign.center),
         ])));
     }
@@ -503,7 +504,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
       Padding(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
         child: Row(children: [
-          Text('⚔ ELIGE TU RIVAL', style: pxS(7, ArcC.fg)),
+          Text(t('⚔ ELIGE TU RIVAL', '⚔ CHOOSE YOUR RIVAL'), style: pxS(7, ArcC.fg)),
           const Spacer(),
           FadeTransition(opacity: _blinkAnim,
             child: Container(
@@ -516,7 +517,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
       // Instrucción tap
       Padding(
         padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
-        child: Text('⚔ TOCA UN RIVAL PARA VER SU FICHA Y VOTAR',
+        child: Text(t('⚔ TOCA UN RIVAL PARA VER SU FICHA Y VOTAR', '⚔ TAP A RIVAL TO SEE THEIR CARD AND VOTE'),
           style: pxS(4.5, ArcC.fg3), textAlign: TextAlign.center)),
       // Legal
       _buildLegal(),
@@ -548,7 +549,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 7),
               color: ArcC.gold.withOpacity(0.12),
-              child: Text('★ LIDER DE LA BATALLA ★',
+              child: Text(t('★ LIDER DE LA BATALLA ★', '★ BATTLE LEADER ★'),
                 style: pxS(6, ArcC.gold), textAlign: TextAlign.center)),
             // — Foto del plato (o emoji fallback)
             if (tieneImagen)
@@ -558,8 +559,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
                   child: SizedBox(
                     width: double.infinity,
                     height: 200,
-                    child: Image.network(
-                      lider.imagenUrl,
+                    child: Image(image: CachedNetworkImageProvider(lider.imagenUrl),
                       fit: BoxFit.cover,
                       loadingBuilder: (ctx, child, prog) => prog == null
                           ? child
@@ -625,7 +625,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
               child: Column(children: [
                 Text(lider.powerScore.toStringAsFixed(1),
                   style: pxS(20, ArcC.gold)),
-                Text('POWER SCORE · ${_fmt(lider.votos)} VOTOS',
+                Text(t('POWER SCORE · ${_fmt(lider.votos)} VOTOS', 'POWER SCORE · ${_fmt(lider.votos)} VOTES'),
                   style: pxS(5, ArcC.fg3)),
               ])),
           ]))));
@@ -638,9 +638,9 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
         child: Wrap(spacing: 10, runSpacing: 4, children: [
-          _legendChip('👑 LÍDER', ArcC.gold),
-          _legendChip('▲ SUBIENDO', ArcC.cyan),
-          _legendChip('⚔ TOCA PARA RETAR', ArcC.fg2),
+          _legendChip(t('👑 LÍDER', '👑 LEADER'), ArcC.gold),
+          _legendChip(t('▲ SUBIENDO', '▲ RISING'), ArcC.cyan),
+          _legendChip(t('⚔ TOCA PARA RETAR', '⚔ TAP TO CHALLENGE'), ArcC.fg2),
         ])),
       Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -693,7 +693,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
           if (f.imagenUrl.isNotEmpty)
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: Image.network(f.imagenUrl,
+              child: Image(image: CachedNetworkImageProvider(f.imagenUrl),
                 width: 48, height: 48, fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) =>
                   Text(f.emoji, style: const TextStyle(fontSize: 28))))
@@ -773,7 +773,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
               if (f.imagenUrl.isNotEmpty)
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
-                  child: Image.network(f.imagenUrl,
+                  child: Image(image: CachedNetworkImageProvider(f.imagenUrl),
                     width: 52, height: 52, fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) =>
                       Text(f.emoji, style: const TextStyle(fontSize: 28))))
@@ -872,9 +872,9 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
             Center(child: Column(children: [
               const Text('🍣', style: TextStyle(fontSize: 48)),
               const SizedBox(height: 12),
-              Text('¡Sé el primero en votar!', style: pxS(9, ArcC.cyan)),
+              Text(t('¡Sé el primero en votar!', 'Be the first to vote!'), style: pxS(9, ArcC.cyan)),
               const SizedBox(height: 6),
-              Text('El ranking se genera con los votos\ndel Jurado Popular',
+              Text(t('El ranking se genera con los votos\ndel Jurado Popular', 'The ranking is built from the votes\nof the Popular Jury'),
                 style: pxS(6, ArcC.fg3), textAlign: TextAlign.center),
             ])),
             _buildLegal(),
@@ -899,7 +899,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 color: (top1['uid'] == miUid) ? ArcC.gold : ArcC.cyan,
                 child: Text(
-                  (top1['uid'] == miUid) ? '⭐ JURADO #1 — TÚ' : '👾 JURADO #1',
+                  (top1['uid'] == miUid) ? t('⭐ JURADO #1 — TÚ', '⭐ JURY #1 — YOU') : t('👾 JURADO #1', '👾 JURY #1'),
                   style: pxS(7, ArcC.bg))),
               const SizedBox(height: 10),
               Text(top1['emoji'] as String, style: const TextStyle(fontSize: 42)),
@@ -907,20 +907,20 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
               Text(top1['nickname'] as String, style: pxS(11, ArcC.cyan)),
               const SizedBox(height: 8),
               Wrap(spacing: 6, runSpacing: 4, children: [
-                _juradoBadge('${top1['votos']} VOTOS ★', ArcC.gold),
-                _juradoBadge('${top1['fotos']} FOTOS 📤', ArcC.pink),
+                _juradoBadge(t('${top1['votos']} VOTOS ★', '${top1['votos']} VOTES ★'), ArcC.gold),
+                _juradoBadge(t('${top1['fotos']} FOTOS 📤', '${top1['fotos']} PHOTOS 📤'), ArcC.pink),
               ]),
               const SizedBox(height: 10),
               Text('${_fmt(top1['xp'] as int)} XP', style: pxS(22, ArcC.cyan)),
               const SizedBox(height: 3),
-              Text('★ LÍDER DEL JURADO POPULAR ★', style: pxS(6, ArcC.green)),
+              Text(t('★ LÍDER DEL JURADO POPULAR ★', '★ POPULAR JURY LEADER ★'), style: pxS(6, ArcC.green)),
             ])),
 
           // ── Header ranking ─────────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
             child: Row(children: [
-              Text('JURADO POPULAR', style: pxS(8, ArcC.fg)),
+              Text(t('JURADO POPULAR', 'POPULAR JURY'), style: pxS(8, ArcC.fg)),
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -1037,7 +1037,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
                         child: Text('TÚ', style: pxS(5, ArcC.gold))),
                     ]),
                     const SizedBox(height: 4),
-                    Text('Sigue votando para subir al Top 10', style: pxS(5.5, ArcC.fg3)),
+                    Text(t('Sigue votando para subir al Top 10', 'Keep voting to climb into the Top 10'), style: pxS(5.5, ArcC.fg3)),
                   ])),
                   Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Text(_fmt(xpMio), style: pxS(10, ArcC.gold)),
@@ -1062,7 +1062,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
         Center(child: Column(children: [
           const Text('🍣', style: TextStyle(fontSize: 48)),
           const SizedBox(height: 12),
-          Text('Inicia sesión para ver el ranking', style: pxS(9, ArcC.cyan)),
+          Text(t('Inicia sesión para ver el ranking', 'Sign in to see the ranking'), style: pxS(9, ArcC.cyan)),
         ])),
         _buildLegal(),
       ]);
@@ -1099,15 +1099,15 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 color: ArcC.gold,
-                child: Text('⭐ TU POSICIÓN', style: pxS(7, ArcC.bg))),
+                child: Text(t('⭐ TU POSICIÓN', '⭐ YOUR POSITION'), style: pxS(7, ArcC.bg))),
               const SizedBox(height: 10),
               const Text('🍣', style: TextStyle(fontSize: 42)),
               const SizedBox(height: 6),
               Text(miNick, style: pxS(11, ArcC.gold)),
               const SizedBox(height: 8),
               Wrap(spacing: 6, runSpacing: 4, children: [
-                _juradoBadge('$misVotos VOTOS ★', ArcC.gold),
-                _juradoBadge('$tieneFotos FOTOS 📤', ArcC.pink),
+                _juradoBadge(t('$misVotos VOTOS ★', '$misVotos VOTES ★'), ArcC.gold),
+                _juradoBadge(t('$tieneFotos FOTOS 📤', '$tieneFotos PHOTOS 📤'), ArcC.pink),
               ]),
               const SizedBox(height: 10),
               Text('${_fmt(miXp)} XP', style: pxS(22, ArcC.cyan)),
@@ -1118,7 +1118,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
                   color: ArcC.cyan.withOpacity(0.07),
                   border: Border.all(color: ArcC.cyan.withOpacity(0.3))),
                 child: Text(
-                  'El ranking completo estará disponible\ncuando se habiliten los permisos de lectura\nen Firestore → votos_sushi',
+                  t('El ranking completo estará disponible\ncuando se habiliten los permisos de lectura\nen Firestore → votos_sushi', 'The full ranking will be available\nonce read permissions are enabled\nin Firestore → votos_sushi'),
                   style: pxS(5.5, ArcC.fg3), textAlign: TextAlign.center)),
             ])),
           _buildLegal(),
@@ -1153,7 +1153,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
         color: ArcC.panel,
         border: Border.all(color: ArcC.gold.withOpacity(0.4))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('💴 PRECIOS DEL MENÚ', style: pxS(7, ArcC.gold)),
+        Text(t('💴 PRECIOS DEL MENÚ', '💴 MENU PRICES'), style: pxS(7, ArcC.gold)),
         const SizedBox(height: 10),
         ...items.map((item) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
@@ -1192,14 +1192,14 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
           color: ArcC.panel,
           border: Border.all(color: ArcC.cyan.withOpacity(0.35))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('🍣 TU NIVEL SUSHI', style: pxS(7, ArcC.cyan)),
+          Text(t('🍣 TU NIVEL SUSHI', '🍣 YOUR SUSHI LEVEL'), style: pxS(7, ArcC.cyan)),
           const SizedBox(height: 10),
-          Text('Visita tu primer restaurante para desbloquear tu nivel.',
+          Text(t('Visita tu primer restaurante para desbloquear tu nivel.', 'Visit your first restaurant to unlock your level.'),
             style: const TextStyle(fontSize: 13, color: ArcC.fg2,
               decoration: TextDecoration.none, height: 1.4)),
           if (proximo != null) ...[
             const SizedBox(height: 8),
-            Text('Próximo: ${proximo.emoji} ${proximo.nombre} — desde ${proximo.minMuseos} restaurante${proximo.minMuseos == 1 ? '' : 's'}',
+            Text(t('Próximo: ${proximo.emoji} ${proximo.nombreT} — desde ${proximo.minMuseos} restaurante${proximo.minMuseos == 1 ? '' : 's'}', 'Next: ${proximo.emoji} ${proximo.nombreT} — from ${proximo.minMuseos} restaurant${proximo.minMuseos == 1 ? '' : 's'}'),
               style: pxS(6.5, ArcC.fg3)),
           ],
         ]));
@@ -1220,17 +1220,17 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
         color: ArcC.panel,
         border: Border.all(color: ArcC.gold.withOpacity(0.45))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('🍣 TU NIVEL SUSHI', style: pxS(7, ArcC.gold)),
+        Text(t('🍣 TU NIVEL SUSHI', '🍣 YOUR SUSHI LEVEL'), style: pxS(7, ArcC.gold)),
         const SizedBox(height: 12),
         // Nivel actual
         Row(children: [
           Text(nivelActual.emoji, style: const TextStyle(fontSize: 28)),
           const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(nivelActual.nombre.toUpperCase(),
+            Text(nivelActual.nombreT.toUpperCase(),
               style: pxS(9, ArcC.fg)),
             const SizedBox(height: 2),
-            Text(nivelActual.descripcion,
+            Text(nivelActual.descripcionT,
               style: const TextStyle(fontSize: 11.5, color: ArcC.fg3,
                 decoration: TextDecoration.none, height: 1.4)),
           ])),
@@ -1238,11 +1238,11 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
         const SizedBox(height: 12),
         // Barra de progreso
         Row(children: [
-          Text('$_restaurantesVisitados / $totalSitios restaurantes',
+          Text(t('$_restaurantesVisitados / $totalSitios restaurantes', '$_restaurantesVisitados / $totalSitios restaurants'),
             style: pxS(6.5, ArcC.fg3)),
           const Spacer(),
           if (proximo != null)
-            Text('Siguiente: ${proximo.emoji} ${proximo.nombre}',
+            Text(t('Siguiente: ${proximo.emoji} ${proximo.nombreT}', 'Next: ${proximo.emoji} ${proximo.nombreT}'),
               style: pxS(6.5, ArcC.cyan)),
         ]),
         const SizedBox(height: 6),
@@ -1257,7 +1257,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
           )),
         if (proximo == null) ...[
           const SizedBox(height: 8),
-          Text('⚡ ¡Leyenda del Sushi! Completaste el circuito.',
+          Text(t('⚡ ¡Leyenda del Sushi! Completaste el circuito.', '⚡ Sushi Legend! You completed the circuit.'),
             style: pxS(6.5, ArcC.gold)),
         ],
       ]));
@@ -1276,7 +1276,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
           color: ArcC.panel,
           border: Border.all(color: ArcC.gold.withOpacity(0.25))),
         child: Column(children: [
-          Text('⭐ CÓMO GANAR XP', style: pxS(7, ArcC.gold)),
+          Text(t('⭐ CÓMO GANAR XP', '⭐ HOW TO EARN XP'), style: pxS(7, ArcC.gold)),
           const SizedBox(height: 10),
           ..._xpGuia.map((xp) => Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1297,14 +1297,14 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
           color: ArcC.panel,
           border: Border.all(color: ArcC.red.withOpacity(0.2))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('⚔ REGLAS DE LA BATALLA', style: pxS(6, ArcC.red)),
+          Text(t('⚔ REGLAS DE LA BATALLA', '⚔ BATTLE RULES'), style: pxS(6, ArcC.red)),
           const SizedBox(height: 10),
-          _regla('1', 'Debes tomar foto de tu factura — es obligatorio para participar'),
-          _regla('2', 'GPS obligatorio — debes estar en el restaurante para votar'),
-          _regla('3', 'Un voto por restaurante — no puedes repetir'),
-          _regla('4', 'Califica las 3 dimensiones: presentación, sabor y originalidad'),
-          _regla('5', 'La foto de la experiencia es opcional pero suma +100 XP adicionales'),
-          _regla('6', 'El PowerScore final = promedio ponderado de todos los votos'),
+          _regla('1', t('Debes tomar foto de tu factura — es obligatorio para participar', 'You must take a photo of your receipt — required to take part')),
+          _regla('2', t('GPS obligatorio — debes estar en el restaurante para votar', 'GPS required — you must be at the restaurant to vote')),
+          _regla('3', t('Un voto por restaurante — no puedes repetir', 'One vote per restaurant — no repeats')),
+          _regla('4', t('Califica las 3 dimensiones: presentación, sabor y originalidad', 'Rate all 3 dimensions: presentation, taste and originality')),
+          _regla('5', t('La foto de la experiencia es opcional pero suma +100 XP adicionales', 'The experience photo is optional but adds +100 XP')),
+          _regla('6', t('El PowerScore final = promedio ponderado de todos los votos', 'The final PowerScore = weighted average of all votes')),
         ])),
       // ── 4. Premios ────────────────────────────────────────────────────────
       Container(
@@ -1315,26 +1315,26 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
           border: Border.all(color: ArcC.gold.withOpacity(0.5))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Text('🏆 PREMIOS', style: pxS(8, ArcC.gold)),
+            Text(t('🏆 PREMIOS', '🏆 PRIZES'), style: pxS(8, ArcC.gold)),
             const SizedBox(width: 8),
-            Text('BATALLA DE SUSHI MDE 2027', style: pxS(5, ArcC.fg3)),
+            Text(t('BATALLA DE SUSHI MDE 2027', 'SUSHI BATTLE MDE 2027'), style: pxS(5, ArcC.fg3)),
           ]),
           const SizedBox(height: 2),
           Container(height: 1, color: ArcC.gold.withOpacity(0.3),
             margin: const EdgeInsets.only(bottom: 12)),
-          _premioItem('🥇', '#1 en ranking — Consola retro',
-            'Comensal — Mayor puntaje acumulado en app', ArcC.gold),
-          _premioItem('🎮', 'Consola retro al azar',
-            'Comensal — Sorteo entre todos los participantes', ArcC.cyan),
-          _premioItem('🍱', '10 anchetas productos asiáticos JP + KR',
-            'Comensales — Sorteo', ArcC.green),
-          _premioItem('🎟️', '10 bonos cortesía',
-            'Comensales — Sorteo', ArcC.fg2),
-          _premioItem('🖼️', 'Cuadro consola dorado',
-            'Restaurante ganador', ArcC.gold),
+          _premioItem('🥇', t('#1 en ranking — Consola retro', '#1 in the ranking — Retro console'),
+            t('Comensal — Mayor puntaje acumulado en app', 'Diner — Highest score accumulated in the app'), ArcC.gold),
+          _premioItem('🎮', t('Consola retro al azar', 'Random retro console'),
+            t('Comensal — Sorteo entre todos los participantes', 'Diner — Raffle among all participants'), ArcC.cyan),
+          _premioItem('🍱', t('10 anchetas productos asiáticos JP + KR', '10 gift baskets of Japanese + Korean Asian products'),
+            t('Comensales — Sorteo', 'Diners — Raffle'), ArcC.green),
+          _premioItem('🎟️', t('10 bonos cortesía', '10 complimentary vouchers'),
+            t('Comensales — Sorteo', 'Diners — Raffle'), ArcC.fg2),
+          _premioItem('🖼️', t('Cuadro consola dorado', 'Golden console frame'),
+            t('Restaurante ganador', 'Winning restaurant'), ArcC.gold),
           const SizedBox(height: 4),
           Text(
-            '* Los sorteos se realizan al cierre del evento entre todos los comensales que votaron.',
+            t('* Los sorteos se realizan al cierre del evento entre todos los comensales que votaron.', '* Raffles are held at the end of the event among all diners who voted.'),
             style: pxS(4, ArcC.fg3)),
         ])),
       // ── 5. Precios (solo si están configurados en Firestore) ─────────────
@@ -1344,13 +1344,13 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
         const SizedBox(height: 10),
       if (c.contexto.isNotEmpty)
         _SushiInfoCard(
-          titulo: '🍣 SOBRE ESTE CIRCUITO',
+          titulo: t('🍣 SOBRE ESTE CIRCUITO', '🍣 ABOUT THIS CIRCUIT'),
           contenido: c.contexto,
           acento: ArcC.fg3,
         ),
       if (c.instrucciones.isNotEmpty)
         _SushiInfoCard(
-          titulo: '📋 BASES Y CONDICIONES',
+          titulo: t('📋 BASES Y CONDICIONES', '📋 TERMS AND CONDITIONS'),
           contenido: c.instrucciones,
           acento: ArcC.fg3,
         ),
@@ -1552,13 +1552,13 @@ class _SushiFighterDetalleScreenState
                 Row(children: [
                   const Text('🔐', style: TextStyle(fontSize: 28)),
                   const SizedBox(width: 10),
-                  Text('Código del lugar',
+                  Text(t('Código del lugar', 'Venue code'),
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700,
                       color: RDSColor.textPrimary)),
                 ]),
                 const SizedBox(height: 8),
                 Text(
-                  'Pídele al staff el código de 4 dígitos y escríbelo abajo.',
+                  t('Pídele al staff el código de 4 dígitos y escríbelo abajo.', 'Ask the staff for the 4-digit code and type it below.'),
                   style: TextStyle(fontSize: 14, color: RDSColor.textMuted)),
                 const SizedBox(height: 20),
                 TextField(
@@ -1586,12 +1586,12 @@ class _SushiFighterDetalleScreenState
                     onPressed: procesandoLocal ? null : () async {
                       final codigo = _fallbackCodigoCtrl.text.trim();
                       if (codigo.length < 4) {
-                        setLocal(() => errorLocal = 'Ingresa los 4 dígitos');
+                        setLocal(() => errorLocal = t('Ingresa los 4 dígitos', 'Enter the 4 digits'));
                         return;
                       }
                       if (codigo != f.codigoFallback) {
                         setLocal(() => errorLocal =
-                          'Código incorrecto · Pídelo de nuevo al staff');
+                          t('Código incorrecto · Pídelo de nuevo al staff', 'Wrong code · Ask the staff again'));
                         return;
                       }
                       setLocal(() { errorLocal = null; procesandoLocal = true; });
@@ -1610,8 +1610,8 @@ class _SushiFighterDetalleScreenState
                         if (ok) setState(() { _gpsConfirmado = true; });
                         if (!ok) {
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content: const Text(
-                              '⚠️ No se pudo registrar el check-in. Intenta de nuevo.'),
+                            content:  Text(
+                              t('⚠️ No se pudo registrar el check-in. Intenta de nuevo.', '⚠️ Could not register the check-in. Try again.')),
                             backgroundColor: Colors.red[700]));
                         }
                       }
@@ -1626,7 +1626,7 @@ class _SushiFighterDetalleScreenState
                       ? const SizedBox(height: 20, width: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2, color: Colors.white))
-                      : const Text('Validar código',
+                      :  Text(t('Validar código', 'Validate code'),
                           style: TextStyle(fontSize: 16,
                             fontWeight: FontWeight.w700)),
                   ),
@@ -1657,7 +1657,7 @@ class _SushiFighterDetalleScreenState
         if (!mounted) return;
         setState(() {
           _gpsVerificando = false;
-          _gpsMensaje = 'Permiso GPS denegado · actívalo en ajustes';
+          _gpsMensaje = t('Permiso GPS denegado · actívalo en ajustes', 'GPS permission denied · enable it in settings');
         });
         return;
       }
@@ -1691,7 +1691,7 @@ class _SushiFighterDetalleScreenState
           : '${distM.round()} m';
         setState(() {
           _gpsVerificando = false;
-          _gpsMensaje = 'Estás a $distTxt del restaurante · acércate más';
+          _gpsMensaje = t('Estás a $distTxt del restaurante · acércate más', 'You are $distTxt from the restaurant · get closer');
           if (f.codigoFallback.isNotEmpty) _fallbackIntentado = true;
         });
       }
@@ -1704,7 +1704,7 @@ class _SushiFighterDetalleScreenState
       if (!mounted) return;
       setState(() {
         _gpsVerificando = false;
-        _gpsMensaje = 'No se pudo obtener GPS · intenta de nuevo';
+        _gpsMensaje = t('No se pudo obtener GPS · intenta de nuevo', 'Could not get GPS · try again');
         if (f.codigoFallback.isNotEmpty) _fallbackIntentado = true;
       });
     }
@@ -1757,16 +1757,16 @@ class _SushiFighterDetalleScreenState
       if (raw == null || !mounted) return;
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          backgroundColor: Color(0xFF1A1A2E),
-          duration: Duration(seconds: 5),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          backgroundColor: const Color(0xFF1A1A2E),
+          duration: const Duration(seconds: 5),
           content: Row(children: [
-            SizedBox(width: 18, height: 18,
+            const SizedBox(width: 18, height: 18,
               child: CircularProgressIndicator(
                 color: Color(0xFF00FFDD), strokeWidth: 2)),
-            SizedBox(width: 12),
-            Text('Aplicando marca de agua…',
-              style: TextStyle(color: Colors.white, fontSize: 13)),
+            const SizedBox(width: 12),
+            Text(t('Aplicando marca de agua…', 'Applying watermark…'),
+              style: const TextStyle(color: Colors.white, fontSize: 13)),
           ])));
       }
 
@@ -1856,7 +1856,7 @@ class _SushiFighterDetalleScreenState
       // Línea 2 — circuito (dorado)
       final tpCircuito = TextPainter(
         text: TextSpan(
-          text: 'Batalla de Sushi MDE · ${fighter.barrio}',
+          text: t('Batalla de Sushi MDE · ${fighter.barrio}', 'Sushi Battle MDE · ${fighter.barrio}'),
           style: TextStyle(
             color: const Color(0xFFFFD700).withOpacity(0.90),
             fontSize: 34 * escala,
@@ -1915,8 +1915,8 @@ class _SushiFighterDetalleScreenState
           duration: const Duration(seconds: 3),
           content: Text(
             guardadaEnGaleria
-              ? '📸 Foto guardada en álbum "Rutero MDE" con marca de agua'
-              : '📸 Foto lista (no se pudo guardar en galería — revisa permisos)',
+              ? t('📸 Foto guardada en álbum "Rutero MDE" con marca de agua', '📸 Photo saved to the "Rutero MDE" album with watermark')
+              : t('📸 Foto lista (no se pudo guardar en galería — revisa permisos)', '📸 Photo ready (could not save to gallery — check permissions)'),
             style: const TextStyle(color: Colors.white, fontSize: 13))));
       }
 
@@ -1932,12 +1932,12 @@ class _SushiFighterDetalleScreenState
     if (foto == null || !mounted) return;
     final tags = hashtagsPorContexto('sushi', restaurante: f.restaurante, barrio: f.barrio);
     final texto = [
-      '⚔ ¡Voté en la Batalla de Sushi MDE 2027! ⚔',
+      t('⚔ ¡Voté en la Batalla de Sushi MDE 2027! ⚔', '⚔ I voted in the Sushi Battle MDE 2027! ⚔'),
       '🍣 ${f.emoji} ${f.restaurante} · ${f.barrio}',
       '',
       tags,
       '',
-      '📲 Descarga Rutero MDE y vota: rutero-mde.web.app',
+      t('📲 Descarga Rutero MDE y vota: rutero-mde.web.app', '📲 Download Rutero MDE and vote: rutero-mde.web.app'),
     ].join('\n');
     await showModalBottomSheet(
       context: context,
@@ -1952,7 +1952,7 @@ class _SushiFighterDetalleScreenState
             decoration: BoxDecoration(
               color: ArcC.fg3, borderRadius: BorderRadius.circular(2))),
           const SizedBox(height: 14),
-          Text('📤 COMPARTIR EN REDES', style: pxS(7, ArcC.gold)),
+          Text(t('📤 COMPARTIR EN REDES', '📤 SHARE ON SOCIAL MEDIA'), style: pxS(7, ArcC.gold)),
           const SizedBox(height: 10),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ClipRRect(
@@ -1988,7 +1988,7 @@ class _SushiFighterDetalleScreenState
               await Share.shareXFiles(
                 [XFile(foto.path)],
                 text: texto,
-                subject: '⚔ Batalla de Sushi MDE 2027');
+                subject: t('⚔ Batalla de Sushi MDE 2027', '⚔ Sushi Battle MDE 2027'));
             },
             child: Container(
               width: double.infinity,
@@ -1999,7 +1999,7 @@ class _SushiFighterDetalleScreenState
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 const Icon(Icons.share_rounded, color: ArcC.gold, size: 16),
                 const SizedBox(width: 8),
-                Text('ABRIR REDES SOCIALES · +50 XP', style: pxS(6, ArcC.gold)),
+                Text(t('ABRIR REDES SOCIALES · +50 XP', 'OPEN SOCIAL MEDIA · +50 XP'), style: pxS(6, ArcC.gold)),
               ]))),
         ])));
   }
@@ -2095,7 +2095,7 @@ class _SushiFighterDetalleScreenState
     if (!kModoDemo && !_gpsConfirmado) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         backgroundColor: ArcC.red,
-        content: Text('📍 PASO 1: verifica tu ubicación GPS primero',
+        content: Text(t('📍 PASO 1: verifica tu ubicación GPS primero', '📍 STEP 1: verify your GPS location first'),
           style: pxS(6, ArcC.gold)),
         duration: const Duration(seconds: 3)));
       return;
@@ -2103,7 +2103,7 @@ class _SushiFighterDetalleScreenState
     if (!kModoDemo && _fotoFactura == null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         backgroundColor: ArcC.red,
-        content: Text('🧾 PASO 2: toma foto de tu factura para confirmar el consumo',
+        content: Text(t('🧾 PASO 2: toma foto de tu factura para confirmar el consumo', '🧾 STEP 2: take a photo of your receipt to confirm your purchase'),
           style: pxS(6, ArcC.gold)),
         duration: const Duration(seconds: 3)));
       await _tomarFotoFactura();
@@ -2112,7 +2112,7 @@ class _SushiFighterDetalleScreenState
     if (_starP == 0 || _starS == 0 || _starO == 0) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         backgroundColor: ArcC.red,
-        content: Text('⚔ PASO 3: califica las 3 dimensiones del plato',
+        content: Text(t('⚔ PASO 3: califica las 3 dimensiones del plato', '⚔ STEP 3: rate the 3 dimensions of the dish'),
           style: pxS(6, ArcC.gold)),
         duration: const Duration(seconds: 2)));
       return;
@@ -2201,14 +2201,14 @@ class _SushiFighterDetalleScreenState
       if (!mounted) return;
       setState(() => _votoEnviado = false);
       final msg = e.code == 'failed-precondition'
-          ? e.message ?? 'No se pudo registrar el voto'
-          : 'Error al enviar voto · revisa tu conexión';
+          ? e.message ?? t('No se pudo registrar el voto', 'Could not register the vote')
+          : t('Error al enviar voto · revisa tu conexión', 'Error sending vote · check your connection');
       _mostrarError('ERROR ⚔', msg);
     } catch (e) {
       if (!mounted) return;
       setState(() => _votoEnviado = false);
-      _mostrarError('ERROR DE CONEXIÓN',
-        'No se pudo enviar tu voto. Verifica tu internet e intenta de nuevo.');
+      _mostrarError(t('ERROR DE CONEXIÓN', 'CONNECTION ERROR'),
+        t('No se pudo enviar tu voto. Verifica tu internet e intenta de nuevo.', 'Could not send your vote. Check your internet and try again.'));
     }
   }
 
@@ -2250,7 +2250,7 @@ class _SushiFighterDetalleScreenState
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           const Text('⚔', style: TextStyle(fontSize: 48)),
           const SizedBox(height: 10),
-          Text('¡VOTO REGISTRADO!', style: pxS(10, ArcC.gold),
+          Text(t('¡VOTO REGISTRADO!', 'VOTE REGISTERED!'), style: pxS(10, ArcC.gold),
             textAlign: TextAlign.center),
           const SizedBox(height: 8),
           Text('${f.emoji} ${f.restaurante}', style: pxS(7, ArcC.cyan),
@@ -2267,7 +2267,7 @@ class _SushiFighterDetalleScreenState
               Text('XP', style: pxS(10, ArcC.fg3)),
             ])),
           const SizedBox(height: 10),
-          Text('Tu opinión cuenta en la\nBatalla de Sushi MDE 2027',
+          Text(t('Tu opinión cuenta en la\nBatalla de Sushi MDE 2027', 'Your opinion counts in the\nSushi Battle MDE 2027'),
             style: pxS(5.5, ArcC.fg2), textAlign: TextAlign.center),
           const SizedBox(height: 10),
           Container(
@@ -2276,10 +2276,10 @@ class _SushiFighterDetalleScreenState
               color: ArcC.bg2,
               border: Border.all(color: ArcC.cyan.withOpacity(0.5))),
             child: Column(children: [
-              Text('🎲 QUEDASTE INSCRITO EN EL SORTEO',
+              Text(t('🎲 QUEDASTE INSCRITO EN EL SORTEO', '🎲 YOU ARE ENTERED IN THE RAFFLE'),
                 style: pxS(5.5, ArcC.cyan), textAlign: TextAlign.center),
               const SizedBox(height: 4),
-              Text('Consola retro · Anchetas asiáticas · Bonos cortesía',
+              Text(t('Consola retro · Anchetas asiáticas · Bonos cortesía', 'Retro console · Asian gift baskets · Complimentary vouchers'),
                 style: pxS(4.5, ArcC.fg3), textAlign: TextAlign.center),
             ])),
           const SizedBox(height: 14),
@@ -2289,7 +2289,7 @@ class _SushiFighterDetalleScreenState
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 12),
               color: ArcC.red,
-              child: Text('⚔ VOLVER A LA ARENA', style: pxS(6.5, ArcC.gold),
+              child: Text(t('⚔ VOLVER A LA ARENA', '⚔ BACK TO THE ARENA'), style: pxS(6.5, ArcC.gold),
                 textAlign: TextAlign.center))),
         ])));
   }
@@ -2347,7 +2347,7 @@ class _SushiFighterDetalleScreenState
                 color: ArcC.bg2,
                 padding: const EdgeInsets.fromLTRB(50, 10, 14, 10),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('#$rank ${rank == 1 ? "★ LÍDER DE LA BATALLA ★" : ""}',
+                  Text('#$rank ${rank == 1 ? t("★ LÍDER DE LA BATALLA ★", "★ BATTLE LEADER ★") : ""}',
                     style: pxS(5, rank == 1 ? ArcC.gold : ArcC.red)),
                   const SizedBox(height: 4),
                   Text(f.nombre, style: pxS(10, ArcC.gold),
@@ -2395,7 +2395,7 @@ class _SushiFighterDetalleScreenState
                   child: f.imagenUrl.isNotEmpty
                     ? ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: Image.network(f.imagenUrl,
+                        child: Image(image: CachedNetworkImageProvider(f.imagenUrl),
                           width: 80, height: 80, fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) =>
                             Text(f.emoji, style: const TextStyle(fontSize: 56))))
@@ -2412,7 +2412,7 @@ class _SushiFighterDetalleScreenState
                   ]),
                   Text('POWER SCORE', style: pxS(4.5, ArcC.fg3)),
                   const SizedBox(height: 6),
-                  Text('${_fmtN(f.votos)} VOTOS', style: pxS(5, ArcC.fg2)),
+                  Text(t('${_fmtN(f.votos)} VOTOS', '${_fmtN(f.votos)} VOTES'), style: pxS(5, ArcC.fg2)),
                 ])),
               ])),
             // ── Stats de batalla ──
@@ -2423,15 +2423,15 @@ class _SushiFighterDetalleScreenState
                 color: ArcC.panel,
                 border: Border.all(color: ArcC.red.withOpacity(0.2))),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('⚔ STATS DE BATALLA', style: pxS(5.5, ArcC.red)),
+                Text(t('⚔ STATS DE BATALLA', '⚔ BATTLE STATS'), style: pxS(5.5, ArcC.red)),
                 const SizedBox(height: 10),
-                _statBar('🎨 PRESENTACIÓN', f.presentacion,
+                _statBar(t('🎨 PRESENTACIÓN', '🎨 PRESENTATION'), f.presentacion,
                   const LinearGradient(colors: [Color(0xFFCC1100), ArcC.gold])),
                 const SizedBox(height: 8),
-                _statBar('👅 SABOR', f.sabor,
+                _statBar(t('👅 SABOR', '👅 TASTE'), f.sabor,
                   const LinearGradient(colors: [Color(0xFF9900FF), ArcC.pink])),
                 const SizedBox(height: 8),
-                _statBar('💡 ORIGINALIDAD', f.originalidad,
+                _statBar(t('💡 ORIGINALIDAD', '💡 ORIGINALITY'), f.originalidad,
                   const LinearGradient(colors: [ArcC.cyan2, ArcC.cyan])),
               ])),
             // ── Info del restaurante ──
@@ -2442,33 +2442,33 @@ class _SushiFighterDetalleScreenState
                 color: ArcC.panel,
                 border: Border.all(color: ArcC.cyan.withOpacity(0.25))),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('🍣 INFO DEL RESTAURANTE', style: pxS(7, ArcC.cyan)),
+                Text(t('🍣 INFO DEL RESTAURANTE', '🍣 RESTAURANT INFO'), style: pxS(7, ArcC.cyan)),
                 const SizedBox(height: 14),
-                _infoRow('🏯 LUGAR', f.restaurante),
+                _infoRow(t('🏯 LUGAR', '🏯 PLACE'), f.restaurante),
                 const SizedBox(height: 6),
-                _infoRow('📍 BARRIO', f.barrio),
+                _infoRow(t('📍 BARRIO', '📍 NEIGHBORHOOD'), f.barrio),
                 if (f.direccion.isNotEmpty) ...[
                   const SizedBox(height: 6),
-                  _infoRow('🗺 DIRECCIÓN', f.direccion),
+                  _infoRow(t('🗺 DIRECCIÓN', '🗺 ADDRESS'), f.direccion),
                 ],
                 const SizedBox(height: 6),
-                _infoRow('🌸 PLATO', f.nombre),
+                _infoRow(t('🌸 PLATO', '🌸 DISH'), f.nombre),
                 if (f.tipoSushi.isNotEmpty) ...[
                   const SizedBox(height: 6),
-                  _infoRow('🍱 TIPO', f.tipoSushi),
+                  _infoRow(t('🍱 TIPO', '🍱 TYPE'), f.tipoSushi),
                 ],
                 if (f.descripcion.isNotEmpty) ...[
                   const SizedBox(height: 14),
-                  Text('📜 DESCRIPCIÓN', style: pxS(5.5, ArcC.fg3)),
+                  Text(t('📜 DESCRIPCIÓN', '📜 DESCRIPTION'), style: pxS(5.5, ArcC.fg3)),
                   const SizedBox(height: 6),
                   Text(f.descripcion,
                     style: const TextStyle(fontSize: 15, color: ArcC.fg2,
                       decoration: TextDecoration.none, height: 1.6)),
                 ],
                 const SizedBox(height: 10),
-                _infoRow('⚔ CATEGORÍA', 'BATALLA DE SUSHI MDE 2027'),
+                _infoRow(t('⚔ CATEGORÍA', '⚔ CATEGORY'), t('BATALLA DE SUSHI MDE 2027', 'SUSHI BATTLE MDE 2027')),
                 const SizedBox(height: 6),
-                _infoRow('🏆 POSICIÓN', '#$rank'),
+                _infoRow(t('🏆 POSICIÓN', '🏆 POSITION'), '#$rank'),
               ])),
             // ── Horarios ──
             if (f.horario.isNotEmpty)
@@ -2482,7 +2482,7 @@ class _SushiFighterDetalleScreenState
                   Row(children: [
                     const Text('🕐', style: TextStyle(fontSize: 18)),
                     const SizedBox(width: 8),
-                    Text('HORARIOS DE ATENCIÓN', style: pxS(6.5, ArcC.gold)),
+                    Text(t('HORARIOS DE ATENCIÓN', 'OPENING HOURS'), style: pxS(6.5, ArcC.gold)),
                   ]),
                   const SizedBox(height: 12),
                   _buildHorariosGrid(f.horario),
@@ -2495,7 +2495,7 @@ class _SushiFighterDetalleScreenState
                 color: ArcC.panel,
                 border: Border.all(color: ArcC.cyan.withOpacity(0.35))),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('🗺 CÓMO LLEGAR', style: pxS(7, ArcC.cyan)),
+                Text(t('🗺 CÓMO LLEGAR', '🗺 HOW TO GET THERE'), style: pxS(7, ArcC.cyan)),
                 const SizedBox(height: 6),
                 Text('${f.barrio.toUpperCase()} · MEDELLÍN',
                   style: pxS(5, ArcC.fg3)),
@@ -2528,7 +2528,7 @@ class _SushiFighterDetalleScreenState
                     child: Row(children: [
                       const Text('🧳', style: TextStyle(fontSize: 18)),
                       const SizedBox(width: 10),
-                      Text('TIPS DE VIAJE', style: pxS(6.5, ArcC.fg3)),
+                      Text(t('TIPS DE VIAJE', 'TRAVEL TIPS'), style: pxS(6.5, ArcC.fg3)),
                       const Spacer(),
                       Icon(
                         _tipsExpandido
@@ -2560,7 +2560,7 @@ class _SushiFighterDetalleScreenState
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       const Icon(Icons.directions_rounded, color: ArcC.cyan, size: 20),
                       const SizedBox(width: 10),
-                      Text('CÓMO LLEGAR — NAVEGACIÓN', style: pxS(6.5, ArcC.cyan)),
+                      Text(t('CÓMO LLEGAR — NAVEGACIÓN', 'HOW TO GET THERE — NAVIGATION'), style: pxS(6.5, ArcC.cyan)),
                     ]))),
               ])),
             // ── Redes sociales ──
@@ -2583,8 +2583,7 @@ class _SushiFighterDetalleScreenState
                       onTap: () async {
                         final url = Uri.parse(
                           'https://instagram.com/${f.instagram.replaceAll("@", "")}');
-                        if (await canLaunchUrl(url)) launchUrl(url,
-                          mode: LaunchMode.externalApplication);
+                        await _abrirRedSocial(url);
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -2608,9 +2607,8 @@ class _SushiFighterDetalleScreenState
                     GestureDetector(
                       onTap: () async {
                         final url = Uri.parse(
-                          'https://tiktok.com/@${f.tiktok.replaceAll("@", "")}');
-                        if (await canLaunchUrl(url)) launchUrl(url,
-                          mode: LaunchMode.externalApplication);
+                          'https://www.tiktok.com/@${f.tiktok.replaceAll("@", "")}');
+                        await _abrirRedSocial(url);
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -2670,45 +2668,45 @@ class _SushiFighterDetalleScreenState
                   FadeTransition(opacity: _blinkAnim,
                     child: Text('⚔', style: TextStyle(fontSize: 16))),
                   const SizedBox(width: 8),
-                  Text('MISIÓN: JUZGAR AL FIGHTER', style: pxS(6.5, ArcC.gold)),
+                  Text(t('MISIÓN: JUZGAR AL FIGHTER', 'MISSION: JUDGE THE FIGHTER'), style: pxS(6.5, ArcC.gold)),
                 ]),
                 const SizedBox(height: 4),
-                Text('Completa los 5 pasos · gana hasta +450 XP · entra al sorteo del premio mayor 🏆',
+                Text(t('Completa los 5 pasos · gana hasta +450 XP · entra al sorteo del premio mayor 🏆', 'Complete the 5 steps · earn up to +450 XP · enter the grand prize raffle 🏆'),
                   style: const TextStyle(fontSize: 12, color: ArcC.fg2,
                     decoration: TextDecoration.none, height: 1.5)),
                 const SizedBox(height: 10),
-                _flujoStep(1, '📍 CONFIRMAR UBICACIÓN',
+                _flujoStep(1, t('📍 CONFIRMAR UBICACIÓN', '📍 CONFIRM LOCATION'),
                   _gpsConfirmado
-                    ? '✅ GPS verificado · estás en el restaurante · +50 XP'
-                    : 'Debes estar dentro del restaurante para activar la misión',
+                    ? t('✅ GPS verificado · estás en el restaurante · +50 XP', '✅ GPS verified · you are at the restaurant · +50 XP')
+                    : t('Debes estar dentro del restaurante para activar la misión', 'You must be inside the restaurant to start the mission'),
                   active: !_gpsConfirmado,
                   done: _gpsConfirmado),
                 const SizedBox(height: 4),
-                _flujoStep(2, '🧾 FOTO DE LA FACTURA',
+                _flujoStep(2, t('🧾 FOTO DE LA FACTURA', '🧾 RECEIPT PHOTO'),
                   facturaLista
-                    ? '✅ Factura registrada · consumo confirmado · +50 XP'
-                    : 'Toma foto de tu factura — confirma que consumiste aquí',
+                    ? t('✅ Factura registrada · consumo confirmado · +50 XP', '✅ Receipt registered · purchase confirmed · +50 XP')
+                    : t('Toma foto de tu factura — confirma que consumiste aquí', 'Take a photo of your receipt — confirms you ate here'),
                   active: _gpsConfirmado && !facturaLista,
                   done: facturaLista),
                 const SizedBox(height: 4),
-                _flujoStep(3, '⭐ CALIFICAR AL FIGHTER',
+                _flujoStep(3, t('⭐ CALIFICAR AL FIGHTER', '⭐ RATE THE FIGHTER'),
                   calificacionLista
-                    ? '✅ Calificación enviada · +50 XP'
-                    : 'Presentación · Sabor · Originalidad',
+                    ? t('✅ Calificación enviada · +50 XP', '✅ Rating sent · +50 XP')
+                    : t('Presentación · Sabor · Originalidad', 'Presentation · Taste · Originality'),
                   active: facturaLista && !calificacionLista,
                   done: calificacionLista),
                 const SizedBox(height: 4),
-                _flujoStep(4, '📸 FOTO DE LA EXPERIENCIA (OPCIONAL)',
+                _flujoStep(4, t('📸 FOTO DE LA EXPERIENCIA (OPCIONAL)', '📸 EXPERIENCE PHOTO (OPTIONAL)'),
                   fotoPlatoLista
-                    ? '✅ Foto de la experiencia lista · +100 XP'
-                    : 'Toma foto de la experiencia y comparte · +100 XP extra',
+                    ? t('✅ Foto de la experiencia lista · +100 XP', '✅ Experience photo ready · +100 XP')
+                    : t('Toma foto de la experiencia y comparte · +100 XP extra', 'Take a photo of your experience and share · +100 XP extra'),
                   active: calificacionLista && !fotoPlatoLista,
                   done: fotoPlatoLista),
                 const SizedBox(height: 4),
-                _flujoStep(5, '🏆 LANZAR VOTO',
+                _flujoStep(5, t('🏆 LANZAR VOTO', '🏆 CAST VOTE'),
                   votoListo
-                    ? '¡Todo listo! Toca el botón para registrar tu voto'
-                    : 'Completa los pasos anteriores',
+                    ? t('¡Todo listo! Toca el botón para registrar tu voto', 'All set! Tap the button to register your vote')
+                    : t('Completa los pasos anteriores', 'Complete the previous steps'),
                   active: votoListo,
                   done: _votoEnviado),
               ])),
@@ -2720,7 +2718,7 @@ class _SushiFighterDetalleScreenState
                 color: ArcC.bg2,
                 border: Border.all(color: ArcC.red.withOpacity(0.4))),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('⚔ LANZA TU VOTO', style: pxS(6, ArcC.gold)),
+                Text(t('⚔ LANZA TU VOTO', '⚔ CAST YOUR VOTE'), style: pxS(6, ArcC.gold)),
                 const SizedBox(height: 10),
 
                 // ── PASO 1: Verificar GPS ──────────────────────────────────
@@ -2740,12 +2738,12 @@ class _SushiFighterDetalleScreenState
                             const SizedBox(width: 16, height: 16,
                               child: CircularProgressIndicator(color: ArcC.green, strokeWidth: 2)),
                             const SizedBox(width: 10),
-                            Text('VERIFICANDO UBICACIÓN...', style: pxS(6, ArcC.green)),
+                            Text(t('VERIFICANDO UBICACIÓN...', 'VERIFYING LOCATION...'), style: pxS(6, ArcC.green)),
                           ])
                         : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                             const Icon(Icons.gps_fixed_rounded, color: ArcC.green, size: 18),
                             const SizedBox(width: 10),
-                            Text('📍 PASO 1 · VERIFICAR QUE ESTOY AQUÍ', style: pxS(6, ArcC.green)),
+                            Text(t('📍 PASO 1 · VERIFICAR QUE ESTOY AQUÍ', '📍 STEP 1 · VERIFY I AM HERE'), style: pxS(6, ArcC.green)),
                           ]))),
                   if (_gpsMensaje != null && _gpsMensaje!.isNotEmpty) ...[
                     const SizedBox(height: 6),
@@ -2765,7 +2763,7 @@ class _SushiFighterDetalleScreenState
                           child: TextButton(
                             onPressed: _mostrarFallbackCodigo,
                             child: Text(
-                              '¿Problemas con el GPS? Usa el código del lugar',
+                              t('¿Problemas con el GPS? Usa el código del lugar', 'GPS problems? Use the venue code'),
                               style: TextStyle(
                                 color: RDSColor.gold, fontSize: 11,
                                 fontWeight: FontWeight.w600,
@@ -2780,16 +2778,16 @@ class _SushiFighterDetalleScreenState
                   Opacity(opacity: 0.25,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Container(height: 48, color: ArcC.panel,
-                        child: Center(child: Text('🧾 PASO 2 · FOTO DE LA FACTURA', style: pxS(6, ArcC.fg3)))),
+                        child: Center(child: Text(t('🧾 PASO 2 · FOTO DE LA FACTURA', '🧾 STEP 2 · RECEIPT PHOTO'), style: pxS(6, ArcC.fg3)))),
                       const SizedBox(height: 8),
-                      _starRow('🎨 PRESENTACIÓN', 0, (_) {}),
+                      _starRow(t('🎨 PRESENTACIÓN', '🎨 PRESENTATION'), 0, (_) {}),
                       const SizedBox(height: 10),
-                      _starRow('👅 SABOR', 0, (_) {}),
+                      _starRow(t('👅 SABOR', '👅 TASTE'), 0, (_) {}),
                       const SizedBox(height: 10),
-                      _starRow('💡 ORIGINALIDAD', 0, (_) {}),
+                      _starRow(t('💡 ORIGINALIDAD', '💡 ORIGINALITY'), 0, (_) {}),
                       const SizedBox(height: 10),
                       Container(height: 60, color: ArcC.panel,
-                        child: Center(child: Text('📸 FOTO DE LA EXPERIENCIA (OPCIONAL)', style: pxS(6, ArcC.fg3)))),
+                        child: Center(child: Text(t('📸 FOTO DE LA EXPERIENCIA (OPCIONAL)', '📸 EXPERIENCE PHOTO (OPTIONAL)'), style: pxS(6, ArcC.fg3)))),
                     ])),
 
                 ] else ...[
@@ -2804,7 +2802,7 @@ class _SushiFighterDetalleScreenState
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       const Icon(Icons.gps_fixed_rounded, color: ArcC.green, size: 14),
                       const SizedBox(width: 8),
-                      Text('✅ UBICACIÓN CONFIRMADA · +50 XP', style: pxS(5.5, ArcC.green)),
+                      Text(t('✅ UBICACIÓN CONFIRMADA · +50 XP', '✅ LOCATION CONFIRMED · +50 XP'), style: pxS(5.5, ArcC.green)),
                     ])),
 
                   // ── PASO 2: Foto de la factura ──────────────────────────
@@ -2820,12 +2818,14 @@ class _SushiFighterDetalleScreenState
                           Row(children: [
                             const Text('🧾', style: TextStyle(fontSize: 20)),
                             const SizedBox(width: 8),
-                            Text('PASO 2 · FOTO DE LA FACTURA', style: pxS(6.5, ArcC.gold)),
+                            Text(t('PASO 2 · FOTO DE LA FACTURA', 'STEP 2 · RECEIPT PHOTO'), style: pxS(6.5, ArcC.gold)),
                           ]),
                           const SizedBox(height: 8),
                           Text(
-                            'Toma foto de tu factura o tiquete de pago — confirma que consumiste '
-                            'en este restaurante y te habilita para participar en el sorteo 🧾🍣',
+                            t('Toma foto de tu factura o tiquete de pago — confirma que consumiste '
+                              'en este restaurante y te habilita para participar en el sorteo 🧾🍣',
+                              'Take a photo of your receipt or payment slip — it confirms you ate '
+                              'at this restaurant and qualifies you for the raffle 🧾🍣'),
                             style: const TextStyle(fontSize: 13, color: ArcC.fg2,
                               decoration: TextDecoration.none, height: 1.5)),
                           const SizedBox(height: 12),
@@ -2838,21 +2838,21 @@ class _SushiFighterDetalleScreenState
                             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                               const Icon(Icons.camera_alt_rounded, color: ArcC.gold, size: 18),
                               const SizedBox(width: 10),
-                              Text('📷 TOMAR FOTO DE LA FACTURA', style: pxS(6, ArcC.gold)),
+                              Text(t('📷 TOMAR FOTO DE LA FACTURA', '📷 TAKE RECEIPT PHOTO'), style: pxS(6, ArcC.gold)),
                             ])),
                         ]))),
                     const SizedBox(height: 10),
                     // Pasos siguientes bloqueados visualmente
                     Opacity(opacity: 0.25,
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        _starRow('🎨 PRESENTACIÓN', 0, (_) {}),
+                        _starRow(t('🎨 PRESENTACIÓN', '🎨 PRESENTATION'), 0, (_) {}),
                         const SizedBox(height: 10),
-                        _starRow('👅 SABOR', 0, (_) {}),
+                        _starRow(t('👅 SABOR', '👅 TASTE'), 0, (_) {}),
                         const SizedBox(height: 10),
-                        _starRow('💡 ORIGINALIDAD', 0, (_) {}),
+                        _starRow(t('💡 ORIGINALIDAD', '💡 ORIGINALITY'), 0, (_) {}),
                         const SizedBox(height: 10),
                         Container(height: 60, color: ArcC.panel,
-                          child: Center(child: Text('📸 FOTO DE LA EXPERIENCIA (OPCIONAL)', style: pxS(6, ArcC.fg3)))),
+                          child: Center(child: Text(t('📸 FOTO DE LA EXPERIENCIA (OPCIONAL)', '📸 EXPERIENCE PHOTO (OPTIONAL)'), style: pxS(6, ArcC.fg3)))),
                       ])),
                   ] else ...[
                     // ── Factura OK badge ──────────────────────────────────
@@ -2871,11 +2871,11 @@ class _SushiFighterDetalleScreenState
                       ])),
 
                     // ── PASO 3: Calificar ─────────────────────────────────
-                    _starRow('🎨 PRESENTACIÓN', _starP, (v) => setState(() => _starP = v)),
+                    _starRow(t('🎨 PRESENTACIÓN', '🎨 PRESENTATION'), _starP, (v) => setState(() => _starP = v)),
                     const SizedBox(height: 10),
-                    _starRow('👅 SABOR', _starS, (v) => setState(() => _starS = v)),
+                    _starRow(t('👅 SABOR', '👅 TASTE'), _starS, (v) => setState(() => _starS = v)),
                     const SizedBox(height: 10),
-                    _starRow('💡 ORIGINALIDAD', _starO, (v) => setState(() => _starO = v)),
+                    _starRow(t('💡 ORIGINALIDAD', '💡 ORIGINALITY'), _starO, (v) => setState(() => _starO = v)),
                     const SizedBox(height: 14),
 
                     // ── PASO 4: Foto del plato (OPCIONAL) ─────────────────
@@ -2896,15 +2896,15 @@ class _SushiFighterDetalleScreenState
                                   width: 70, height: 70, fit: BoxFit.cover)),
                               const SizedBox(width: 10),
                               Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                Text('✅ FOTO DE LA EXPERIENCIA LISTA', style: pxS(6, ArcC.green)),
-                                Text('+100 XP · toca para retomar',
+                                Text(t('✅ FOTO DE LA EXPERIENCIA LISTA', '✅ EXPERIENCE PHOTO READY'), style: pxS(6, ArcC.green)),
+                                Text(t('+100 XP · toca para retomar', '+100 XP · tap to retake'),
                                   style: pxS(4.5, ArcC.fg2)),
                               ]),
                             ])
                           : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              Text('📸 FOTO DE LA EXPERIENCIA · OPCIONAL', style: pxS(6, ArcC.cyan)),
+                              Text(t('📸 FOTO DE LA EXPERIENCIA · OPCIONAL', '📸 EXPERIENCE PHOTO · OPTIONAL'), style: pxS(6, ArcC.cyan)),
                               const SizedBox(height: 4),
-                              Text('comparte tu experiencia · +100 XP extra',
+                              Text(t('comparte tu experiencia · +100 XP extra', 'share your experience · +100 XP extra'),
                                 style: const TextStyle(fontSize: 10, color: ArcC.fg2,
                                   decoration: TextDecoration.none)),
                             ]))),
@@ -2922,7 +2922,7 @@ class _SushiFighterDetalleScreenState
                           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                             const Icon(Icons.share_rounded, color: ArcC.cyan, size: 15),
                             const SizedBox(width: 8),
-                            Text('COMPARTIR EN REDES · +50 XP', style: pxS(5.5, ArcC.cyan)),
+                            Text(t('COMPARTIR EN REDES · +50 XP', 'SHARE ON SOCIAL MEDIA · +50 XP'), style: pxS(5.5, ArcC.cyan)),
                           ]))),
                     ],
                   ],  // end else facturaLista
@@ -2945,7 +2945,7 @@ class _SushiFighterDetalleScreenState
                         child: Text('OPCIONAL', style: pxS(4.5, ArcC.fg3))),
                     ]),
                     const SizedBox(height: 6),
-                    Text('Si ganas te avisamos por aquí',
+                    Text(t('Si ganas te avisamos por aquí', 'If you win, we will let you know here'),
                       style: pxS(4.5, ArcC.fg3)),
                     const SizedBox(height: 8),
                     TextField(
@@ -2986,10 +2986,10 @@ class _SushiFighterDetalleScreenState
                             child: CircularProgressIndicator(
                               color: ArcC.gold, strokeWidth: 2)),
                           const SizedBox(width: 10),
-                          Text('ENVIANDO VOTO...', style: pxS(6, ArcC.gold)),
+                          Text(t('ENVIANDO VOTO...', 'SENDING VOTE...'), style: pxS(6, ArcC.gold)),
                         ])
                       : Text(
-                          votoListo ? '⚔ ENVIAR VOTO · +150 XP' : 'COMPLETA LOS 5 PASOS',
+                          votoListo ? t('⚔ ENVIAR VOTO · +150 XP', '⚔ SEND VOTE · +150 XP') : t('COMPLETA LOS 5 PASOS', 'COMPLETE THE 5 STEPS'),
                           style: pxS(6.5, votoListo ? ArcC.gold : ArcC.fg3),
                           textAlign: TextAlign.center))),
               ])),
@@ -3156,33 +3156,33 @@ class _SushiFighterDetalleScreenState
     String metroInstrucciones = '';
 
     if (b.contains('poblado') || b.contains('envigado')) {
-      metroLinea = 'Línea A';
+      metroLinea = t('Línea A', 'Line A');
       metroEstacion = 'El Poblado';
-      metroInstrucciones = 'Sal por la salida principal · sube por la carrera 43A';
+      metroInstrucciones = t('Sal por la salida principal · sube por la carrera 43A', 'Take the main exit · go up Carrera 43A');
     } else if (b.contains('laureles') || b.contains('estadio')) {
-      metroLinea = 'Línea B';
-      metroEstacion = 'Suramericana o Estadio';
-      metroInstrucciones = 'Baja hacia la carrera 70 · zona gastronómica';
+      metroLinea = t('Línea B', 'Line B');
+      metroEstacion = t('Suramericana o Estadio', 'Suramericana or Estadio');
+      metroInstrucciones = t('Baja hacia la carrera 70 · zona gastronómica', 'Head down toward Carrera 70 · dining area');
     } else if (b.contains('centro') || b.contains('boston') || b.contains('la candelaria')) {
-      metroLinea = 'Línea A';
-      metroEstacion = 'San Antonio o Parque Berrío';
-      metroInstrucciones = 'Estás en el corazón de Medellín · todo a pie';
+      metroLinea = t('Línea A', 'Line A');
+      metroEstacion = t('San Antonio o Parque Berrío', 'San Antonio or Parque Berrío');
+      metroInstrucciones = t('Estás en el corazón de Medellín · todo a pie', 'You are in the heart of Medellín · everything on foot');
     } else if (b.contains('sabaneta') || b.contains('itagüí')) {
-      metroLinea = 'Línea A Sur';
+      metroLinea = t('Línea A Sur', 'Line A South');
       metroEstacion = 'Sabaneta';
-      metroInstrucciones = 'Última estación del metro · zona parque El Vergel';
+      metroInstrucciones = t('Última estación del metro · zona parque El Vergel', 'Last metro station · El Vergel park area');
     } else if (b.contains('bello') || b.contains('aranjuez')) {
-      metroLinea = 'Línea A Norte';
+      metroLinea = t('Línea A Norte', 'Line A North');
       metroEstacion = 'Bello';
-      metroInstrucciones = 'Zona norte · pide un taxi desde la estación';
+      metroInstrucciones = t('Zona norte · pide un taxi desde la estación', 'North zone · take a taxi from the station');
     } else if (b.contains('robledo')) {
-      metroLinea = 'Línea B';
+      metroLinea = t('Línea B', 'Line B');
       metroEstacion = 'San Javier';
-      metroInstrucciones = 'Desde San Javier toma la ruta 102 hacia Robledo';
+      metroInstrucciones = t('Desde San Javier toma la ruta 102 hacia Robledo', 'From San Javier take route 102 toward Robledo');
     } else {
-      metroLinea = 'Línea A o B';
-      metroEstacion = 'Más cercana al barrio';
-      metroInstrucciones = 'Consulta el sistema Metro de Medellín · app Metro';
+      metroLinea = t('Línea A o B', 'Line A or B');
+      metroEstacion = t('Más cercana al barrio', 'Closest to the neighborhood');
+      metroInstrucciones = t('Consulta el sistema Metro de Medellín · app Metro', 'Check the Medellín Metro system · Metro app');
     }
 
     // Whoosh disponible en zonas clave
@@ -3194,31 +3194,31 @@ class _SushiFighterDetalleScreenState
       _transporteCard(
         emoji: '🚇',
         medio: 'METRO · $metroLinea',
-        detalle: 'Estación $metroEstacion\n$metroInstrucciones',
+        detalle: t('Estación $metroEstacion\n$metroInstrucciones', 'Station $metroEstacion\n$metroInstrucciones'),
         color: ArcC.cyan),
       // Bus integrado
       _transporteCard(
         emoji: '🚌',
-        medio: 'TRANSPORTE MASIVO',
-        detalle: 'Sistema Integrado de Transporte — SITVA\nBuses + Metro + Tranvía · paga con tarjeta cívica',
+        medio: t('TRANSPORTE MASIVO', 'PUBLIC TRANSPORT'),
+        detalle: t('Sistema Integrado de Transporte — SITVA\nBuses + Metro + Tranvía · paga con tarjeta cívica', 'Integrated Transport System — SITVA\nBuses + Metro + Tram · pay with Cívica card'),
         color: const Color(0xFF4CAF50)),
       // Whoosh / patineta eléctrica
       if (whooshZona) _transporteCard(
         emoji: '🛴',
-        medio: 'WHOOSH / PATINETA ELÉCTRICA',
-        detalle: 'Disponible en $barrio\nDescarga la app Whoosh · ~\$3.000/min · ideal turismo',
+        medio: t('WHOOSH / PATINETA ELÉCTRICA', 'WHOOSH / ELECTRIC SCOOTER'),
+        detalle: t('Disponible en $barrio\nDescarga la app Whoosh · ~\$3.000/min · ideal turismo', 'Available in $barrio\nDownload the Whoosh app · ~\$3,000 COP/min · great for sightseeing'),
         color: ArcC.gold),
       // A pie
       _transporteCard(
         emoji: '🚶',
-        medio: 'A PIE — RECOMENDADO',
-        detalle: 'Medellín es una ciudad muy caminable\nExplora el barrio antes o después del sushi 🍣',
+        medio: t('A PIE — RECOMENDADO', 'ON FOOT — RECOMMENDED'),
+        detalle: t('Medellín es una ciudad muy caminable\nExplora el barrio antes o después del sushi 🍣', 'Medellín is a very walkable city\nExplore the neighborhood before or after your sushi 🍣'),
         color: const Color(0xFFFF9800)),
       // Taxi / app
       _transporteCard(
         emoji: '🚗',
         medio: 'TAXI / INDRIVER / UBER',
-        detalle: 'Fácil disponibilidad en toda la ciudad\nComparte la dirección exacta al conductor',
+        detalle: t('Fácil disponibilidad en toda la ciudad\nComparte la dirección exacta al conductor', 'Easy availability across the city\nShare the exact address with the driver'),
         color: const Color(0xFF9C27B0)),
     ]);
   }
@@ -3230,32 +3230,32 @@ class _SushiFighterDetalleScreenState
     // Tip de seguridad por zona
     String tipSeguridad;
     if (b.contains('poblado') || b.contains('laureles') || b.contains('envigado')) {
-      tipSeguridad = 'Zona turística segura · guarda tu celular en bolsillos internos · evita mostrarlo en la calle de noche';
+      tipSeguridad = t('Zona turística segura · guarda tu celular en bolsillos internos · evita mostrarlo en la calle de noche', 'Safe tourist area · keep your phone in inner pockets · avoid showing it on the street at night');
     } else if (b.contains('centro') || b.contains('boston')) {
-      tipSeguridad = 'Centro activo · mantén tus pertenencias cerca · usa mochilas al frente · evita caminar solo de noche';
+      tipSeguridad = t('Centro activo · mantén tus pertenencias cerca · usa mochilas al frente · evita caminar solo de noche', 'Busy downtown · keep your belongings close · wear backpacks in front · avoid walking alone at night');
     } else if (b.contains('sabaneta') || b.contains('itagüí')) {
-      tipSeguridad = 'Zona sur tranquila · cuida tu celular en transporte público · viaja en grupos en horas nocturnas';
+      tipSeguridad = t('Zona sur tranquila · cuida tu celular en transporte público · viaja en grupos en horas nocturnas', 'Quiet southern area · watch your phone on public transport · travel in groups at night');
     } else {
-      tipSeguridad = 'Zona residencial · confía en los locales · si necesitas ayuda pregunta en tiendas o farmacias cercanas';
+      tipSeguridad = t('Zona residencial · confía en los locales · si necesitas ayuda pregunta en tiendas o farmacias cercanas', 'Residential area · trust the locals · if you need help ask at nearby shops or pharmacies');
     }
 
     // Tip de qué llevar
     String tipLlevar;
     if (b.contains('poblado') || b.contains('laureles') || b.contains('estadio')) {
-      tipLlevar = 'Lleva agüita · bloqueador solar si es de día · tarjeta cívica para el metro · efectivo para propinas';
+      tipLlevar = t('Lleva agüita · bloqueador solar si es de día · tarjeta cívica para el metro · efectivo para propinas', 'Bring water · sunscreen if it is daytime · Cívica card for the metro · cash for tips');
     } else {
-      tipLlevar = 'Lleva agüita · tarjeta cívica Metro · efectivo · ropa cómoda para caminar · paraguas si está nublado';
+      tipLlevar = t('Lleva agüita · tarjeta cívica Metro · efectivo · ropa cómoda para caminar · paraguas si está nublado', 'Bring water · Cívica Metro card · cash · comfortable walking clothes · umbrella if cloudy');
     }
 
     // Tip del barrio (gastronómico / turístico)
     final tipBarrio = _getTipTuristico(barrio);
 
     return Column(children: [
-      _tipCard(emoji: '🛡️', titulo: 'SEGURIDAD', texto: tipSeguridad, color: ArcC.red),
+      _tipCard(emoji: '🛡️', titulo: t('SEGURIDAD', 'SAFETY'), texto: tipSeguridad, color: ArcC.red),
       const SizedBox(height: 8),
-      _tipCard(emoji: '🎒', titulo: 'QUÉ LLEVAR', texto: tipLlevar, color: ArcC.gold),
+      _tipCard(emoji: '🎒', titulo: t('QUÉ LLEVAR', 'WHAT TO BRING'), texto: tipLlevar, color: ArcC.gold),
       const SizedBox(height: 8),
-      _tipCard(emoji: '💡', titulo: 'CONSEJO LOCAL', texto: tipBarrio, color: ArcC.cyan),
+      _tipCard(emoji: '💡', titulo: t('CONSEJO LOCAL', 'LOCAL TIP'), texto: tipBarrio, color: ArcC.cyan),
     ]);
   }
 
@@ -3281,27 +3281,27 @@ class _SushiFighterDetalleScreenState
   String _getTipTuristico(String barrio) {
     final b = barrio.toLowerCase();
     if (b.contains('poblado')) {
-      return 'El Poblado es el epicentro gastronómico de Medellín. Después del sushi, explora el Parque Lleras, lleno de bares, restaurantes y vida nocturna internacional.';
+      return t('El Poblado es el epicentro gastronómico de Medellín. Después del sushi, explora el Parque Lleras, lleno de bares, restaurantes y vida nocturna internacional.', 'El Poblado is the dining hub of Medellín. After your sushi, explore Parque Lleras, full of bars, restaurants and international nightlife.');
     } else if (b.contains('laureles')) {
-      return 'Laureles es el barrio más tranquilo y residencial de la ciudad. La carrera 70 es una de las calles gastronómicas más queridas por los locales.';
+      return t('Laureles es el barrio más tranquilo y residencial de la ciudad. La carrera 70 es una de las calles gastronómicas más queridas por los locales.', 'Laureles is the calmest, most residential neighborhood in the city. Carrera 70 is one of the dining streets locals love most.');
     } else if (b.contains('estadio')) {
-      return 'Zona Estadio tiene una energía única. Si hay partido del Nacional o Medellín, la vibra en las calles es indescriptible. ¡Bienvenido al corazón futbolero de Colombia!';
+      return t('Zona Estadio tiene una energía única. Si hay partido del Nacional o Medellín, la vibra en las calles es indescriptible. ¡Bienvenido al corazón futbolero de Colombia!', 'The Estadio area has a unique energy. If Nacional or Medellín are playing, the vibe in the streets is unforgettable. Welcome to the football heart of Colombia!');
     } else if (b.contains('envigado')) {
-      return 'Envigado es un municipio con identidad propia dentro del Área Metropolitana. Tranquilo, seguro y con una escena gastronómica en crecimiento.';
+      return t('Envigado es un municipio con identidad propia dentro del Área Metropolitana. Tranquilo, seguro y con una escena gastronómica en crecimiento.', 'Envigado is a municipality with its own identity within the Metropolitan Area. Calm, safe and with a growing dining scene.');
     } else if (b.contains('sabaneta')) {
-      return 'Sabaneta es conocida por su Parque El Vergel y artesanías. Un destino familiar perfecto para complementar tu experiencia sushi.';
+      return t('Sabaneta es conocida por su Parque El Vergel y artesanías. Un destino familiar perfecto para complementar tu experiencia sushi.', 'Sabaneta is known for its El Vergel Park and handicrafts. A perfect family destination to complement your sushi experience.');
     } else if (b.contains('centro') || b.contains('boston')) {
-      return 'El centro de Medellín es historia viva. El Parque de las Luces, el Museo de Antioquia y el Pasaje Junín están a minutos. ¡Medellín en su esencia!';
+      return t('El centro de Medellín es historia viva. El Parque de las Luces, el Museo de Antioquia y el Pasaje Junín están a minutos. ¡Medellín en su esencia!', 'Downtown Medellín is living history. Parque de las Luces, the Museo de Antioquia and Pasaje Junín are minutes away. Medellín at its core!');
     } else if (b.contains('bello')) {
-      return 'Bello te da la perspectiva del norte metropolitano. Un barrio en transformación con mucha autenticidad y sabor local.';
+      return t('Bello te da la perspectiva del norte metropolitano. Un barrio en transformación con mucha autenticidad y sabor local.', 'Bello gives you a view of the metropolitan north. A neighborhood in transformation with lots of authenticity and local flavor.');
     } else if (b.contains('robledo')) {
-      return 'Robledo tiene una vista espectacular de la ciudad. Un barrio popular con mucho sabor paisa y cercanía al campus universitario de la UPB.';
+      return t('Robledo tiene una vista espectacular de la ciudad. Un barrio popular con mucho sabor paisa y cercanía al campus universitario de la UPB.', 'Robledo has a spectacular view of the city. A working-class neighborhood with plenty of paisa flavor, close to the UPB university campus.');
     } else if (b.contains('itagüí')) {
-      return 'Itagüí es el municipio industrial del sur. Su Parque de las Aguas y su plaza principal son excelentes puntos de visita complementaria.';
+      return t('Itagüí es el municipio industrial del sur. Su Parque de las Aguas y su plaza principal son excelentes puntos de visita complementaria.', 'Itagüí is the industrial municipality of the south. Its Parque de las Aguas and main square are great additional places to visit.');
     } else if (b.contains('aranjuez')) {
-      return 'Aranjuez es uno de los barrios más tradicionales del norte. Su mercado y su Parque Aranjuez son parada obligatoria para el turista auténtico.';
+      return t('Aranjuez es uno de los barrios más tradicionales del norte. Su mercado y su Parque Aranjuez son parada obligatoria para el turista auténtico.', 'Aranjuez is one of the most traditional neighborhoods in the north. Its market and Parque Aranjuez are a must-stop for the authentic traveler.');
     }
-    return 'Medellín tiene más de 200 barrios con historias únicas. Este restaurante es tu punto de partida para explorar una zona auténtica de la ciudad.';
+    return t('Medellín tiene más de 200 barrios con historias únicas. Este restaurante es tu punto de partida para explorar una zona auténtica de la ciudad.', 'Medellín has more than 200 neighborhoods with unique stories. This restaurant is your starting point to explore an authentic part of the city.');
   }
 
   Widget _infoRow(String label, String value) {
@@ -3634,4 +3634,18 @@ class _SushiAdminParadaScreenState extends State<SushiAdminParadaScreen> {
       ),
     );
   }
+}
+
+
+/// Abre un enlace de red social: primero intenta la app instalada
+/// (TikTok / Instagram) y, si no hay app que lo maneje, usa el navegador.
+Future<void> _abrirRedSocial(Uri url) async {
+  try {
+    final enApp = await launchUrl(url,
+        mode: LaunchMode.externalNonBrowserApplication);
+    if (enApp) return;
+  } catch (_) {}
+  try {
+    await launchUrl(url, mode: LaunchMode.externalApplication);
+  } catch (_) {}
 }

@@ -5,6 +5,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart' show Color;
 import '../design_system_rutero.dart' show RDSColor;
+import '../core/constants.dart' show t, kLang;
 
 enum ModoValidacion { gps, gpsQr, gpsKeyword }
 
@@ -183,7 +184,10 @@ class ParadaCircuito {
       rating: (d['rating'] as num?)?.toDouble() ?? 0.0,
       totalVotos: (d['totalVotos'] as num?)?.toInt() ?? 0,
       misionEpica: d['misionEpica']?.toString() ?? '',
-      fotoFachada: d['fotoFachada']?.toString() ?? '',
+      // Fotos antiguas: solo tienen imagenUrl → se usa como fachada
+      fotoFachada: (d['fotoFachada']?.toString().isNotEmpty == true)
+          ? d['fotoFachada'].toString()
+          : (d['imagenUrl']?.toString() ?? ''),
       fotoAmbiente: d['fotoAmbiente']?.toString() ?? '',
       fotoTematica: d['fotoTematica']?.toString() ?? '',
       eventoActivo: d['eventoActivo'] as bool? ?? false,
@@ -208,6 +212,8 @@ class CircuitoFestival {
   final int paradasTotal;
   final int paradasParaPremio;
   final String premioNombre;
+  /// Nombre del premio en inglés (campo `premioNombreEN` en Firestore). Vacío → usa `premioNombre`.
+  final String premioNombreEN;
   final String premioEmoji;
   final List<String> gradienteHero;
   final List<ParadaCircuito> paradas;
@@ -254,6 +260,7 @@ class CircuitoFestival {
     required this.paradasTotal,
     required this.paradasParaPremio,
     required this.premioNombre,
+    this.premioNombreEN = '',
     required this.premioEmoji,
     required this.gradienteHero,
     required this.paradas,
@@ -283,6 +290,7 @@ class CircuitoFestival {
       paradasTotal: (d['paradasTotal'] as num?)?.toInt() ?? (d['totalParadas'] as num?)?.toInt() ?? (d['paradas'] as num?)?.toInt() ?? 0,
       paradasParaPremio: (d['paradasParaPremio'] as num?)?.toInt() ?? 0,
       premioNombre: d['premioNombre']?.toString() ?? 'Insignia',
+      premioNombreEN: d['premioNombreEN']?.toString() ?? '',
       premioEmoji: d['premioEmoji']?.toString() ?? '🏆',
       gradienteHero: List<String>.from(d['gradienteHero'] as List? ?? ['#1A1A1A', '#2D2D2D']),
       paradas: paradas,
@@ -336,15 +344,21 @@ class CircuitoFestival {
   bool get esActivo => estado == 'activo' || esSushi;
   bool get esProximo => estado == 'proximo' && !esSushi;
 
+  String get premioTexto =>
+      kLang == 'en' && premioNombreEN.isNotEmpty ? premioNombreEN : premioNombre;
+
   String get etiquetaFecha {
-    if (esActivo) return 'Hasta ${_fmtFecha(fechaFin)}';
+    if (esActivo) return t('Hasta ${_fmtFecha(fechaFin)}', 'Until ${_fmtFecha(fechaFin)}');
     final diff = fechaInicio.difference(DateTime.now()).inDays;
-    if (diff == 0) return 'Comienza hoy';
-    if (diff == 1) return 'Comienza mañana';
-    return 'Desde ${_fmtFecha(fechaInicio)}';
+    if (diff == 0) return t('Comienza hoy', 'Starts today');
+    if (diff == 1) return t('Comienza mañana', 'Starts tomorrow');
+    return t('Desde ${_fmtFecha(fechaInicio)}', 'From ${_fmtFecha(fechaInicio)}');
   }
 
   static const _meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
-  static String _fmtFecha(DateTime d) => '${d.day} ${_meses[d.month - 1]}';
+  static const _mesesEN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  static String _fmtFecha(DateTime d) => kLang == 'en'
+      ? '${_mesesEN[d.month - 1]} ${d.day}'
+      : '${d.day} ${_meses[d.month - 1]}';
 }
 
