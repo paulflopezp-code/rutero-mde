@@ -22,6 +22,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart' show getApplicationDocumentsDirectory;
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:android_intent_plus/android_intent.dart';
+import 'package:android_intent_plus/flag.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../design_system_rutero.dart' show RDSColor, RDSElevation, RDSRadius, RDSType;
 import '../../core/constants.dart'
@@ -95,10 +97,25 @@ class _PinQRScreenState extends State<PinQRScreen> {
       baresVisitados: widget.baresVisitados,
     );
     if (!mounted) return;
+    // tokenId == null puede ser "ya canjeado" O un error (permisos / red).
+    // Solo se muestra "Pin entregado" si de verdad está canjeado.
+    bool canjeado = false;
+    if (tokenId == null) {
+      try {
+        final d = await FirebaseFirestore.instance
+            .collection('usuarios').doc(uid)
+            .collection('pines_rock').doc(widget.nivelNombre)
+            .get();
+        canjeado = d.exists && d.data()?['canjeado'] == true;
+      } catch (_) {
+        canjeado = false;
+      }
+    }
+    if (!mounted) return;
     setState(() {
       _cargando = false;
       _tokenId = tokenId;
-      _yaCanjeado = tokenId == null;
+      _yaCanjeado = canjeado;
     });
   }
 
@@ -250,6 +267,25 @@ class _PinQRScreenState extends State<PinQRScreen> {
               const SizedBox(height: 12),
               Text(t('No se pudo generar el QR', 'Could not generate the QR'),
                 style: TextStyle(color: RDSColor.textMuted, fontSize: 14)),
+              const SizedBox(height: 6),
+              Text(t('Revisa tu conexión e inténtalo de nuevo.', 'Check your connection and try again.'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: RDSColor.textMuted.withOpacity(0.7), fontSize: 12)),
+              const SizedBox(height: 16),
+              GestureDetector(
+                onTap: () {
+                  setState(() { _cargando = true; _tokenId = null; _yaCanjeado = false; });
+                  _cargarToken();
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: widget.colorAccent.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: widget.colorAccent)),
+                  child: Text(t('Reintentar', 'Retry'),
+                    style: TextStyle(color: widget.colorAccent,
+                      fontSize: 13, fontWeight: FontWeight.w700)))),
             ],
             const SizedBox(height: 32),
           ])))));
@@ -2733,7 +2769,9 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
       }
 
       // ── Carrusel: fighters con imagenUrl (foto del plato), cualquiera sirve ──
-      final conFoto = fighters.where((f) => f.imagenUrl.isNotEmpty).toList();
+      // Todos los restaurantes con coordenadas; los que aún no tienen foto
+      // muestran su emoji en la tarjeta (se pueden ir validando mientras llegan las fotos).
+      final conFoto = fighters.where((f) => !(f.lat == 0 && f.lng == 0)).toList();
 
       // Centro: centroide de los fighters con coords reales (lat != 0)
       final conCoords = fighters.where((f) => f.lat != 0).toList();
@@ -3020,7 +3058,12 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
                             child: Stack(children: [
                               // Foto del plato
                               Positioned.fill(
-                                child: Image(image: CachedNetworkImageProvider(f.imagenUrl),
+                                child: f.imagenUrl.isEmpty
+                                  ? Container(
+                                      color: RDSColor.surface,
+                                      child: Center(child: Text(f.emoji,
+                                        style: const TextStyle(fontSize: 36))))
+                                  : Image(image: CachedNetworkImageProvider(f.imagenUrl),
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, __, ___) => Container(
                                     color: RDSColor.surface,
@@ -3876,28 +3919,46 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
       'jueves': 4, 'viernes': 5, 'sabado': 6, 'sábado': 6, 'domingo': 7,
     };
 
-    final hoy = DateTime.now().weekday; // 1=lun … 7=dom
-    final partes = horario.split('|');
+    final ahora = DateTime.now();
+    final hoy = ahora.weekday; // 1=lun … 7=dom
+    final ayer = hoy == 1 ? 7 : hoy - 1;
+    final minutos = ahora.hour * 60 + ahora.minute;
 
-    for (final parte in partes) {
-      final segmento = parte.trim().toLowerCase();
-      final colonIdx = segmento.indexOf(':');
-      if (colonIdx < 0) continue;
-
-      final nombreDia = segmento.substring(0, colonIdx).trim();
-      final idx = diaNombre[nombreDia];
-      if (idx == null || idx != hoy) continue;
-
-      // Encontramos el día de hoy
-      final valorHorario = segmento.substring(colonIdx + 1).trim();
-      if (valorHorario == 'cerrado' || valorHorario.isEmpty) return false;
-
-      // Parsear rango "18:00–02:00" o "6pm–2am"
-      return _rangoAbierto(valorHorario);
+    // Texto del horario de un día (null si el día no aparece)
+    String? valorDe(int dia) {
+      for (final parte in horario.split('|')) {
+        final seg = parte.trim().toLowerCase();
+        final c = seg.indexOf(':');
+        if (c < 0) continue;
+        if (diaNombre[seg.substring(0, c).trim()] == dia) {
+          return seg.substring(c + 1).trim();
+        }
+      }
+      return null;
     }
 
-    // Si el día de hoy no aparece en la lista → no bloquear
-    return true;
+    final valorHoy = valorDe(hoy);
+    // El día de hoy no aparece en la lista → no bloquear
+    if (valorHoy == null) return true;
+
+    // 1) Turno de hoy
+    if (valorHoy != 'cerrado' && valorHoy.isNotEmpty && _rangoAbierto(valorHoy)) {
+      return true;
+    }
+
+    // 2) Turno de ayer que cruza la medianoche (ej. sábado 14:00–03:00
+    //    sigue abierto el domingo a la 01:00)
+    final valorAyer = valorDe(ayer);
+    if (valorAyer != null && valorAyer != 'cerrado' && valorAyer.isNotEmpty) {
+      final m = RegExp(r'(\d{1,2}):(\d{2})\s*[–\-]\s*(\d{1,2}):(\d{2})')
+          .firstMatch(valorAyer);
+      if (m != null) {
+        final apertura = int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!);
+        final cierre = int.parse(m.group(3)!) * 60 + int.parse(m.group(4)!);
+        if (apertura > cierre && minutos < cierre) return true;
+      }
+    }
+    return false;
   }
 
   /// Parsea formato "Mar–Dom: 4pm – 2am"
@@ -4842,7 +4903,8 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
         centerTitle: true,
         actions: [
           // ── Engrane admin Rock: generar clave secreta del bar ─────────────
-          if (esAdmin && c.tipo == 'musico')
+          if ((esAdmin || p.adminUids.contains(FirebaseAuth.instance.currentUser?.uid))
+              && c.tipo == 'musico')
             IconButton(
               icon: const Text('⚙', style: TextStyle(fontSize: 18)),
               tooltip: t('Generar clave del bar', 'Generate bar code'),
@@ -5122,15 +5184,27 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                     GestureDetector(
                       onTap: (_generandoMision || _misionCumplida)
                           ? null
-                          : () => _cumplirMision(p, acento),
+                          : () {
+                              // La misión solo se habilita tras validar la visita (GPS + código)
+                              if (!_checkinHecho && !kModoDemo) {
+                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                  content: Text(t(
+                                    '📍 Primero valida tu visita en el bar (GPS y código) para habilitar la misión.',
+                                    '📍 First validate your visit at the bar (GPS and code) to unlock the mission.')),
+                                  backgroundColor: Colors.orange,
+                                  duration: const Duration(seconds: 3)));
+                                return;
+                              }
+                              _cumplirMision(p, acento);
+                            },
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         decoration: BoxDecoration(
-                          gradient: _misionCumplida
+                          gradient: (_misionCumplida || (!_checkinHecho && !kModoDemo))
                               ? null
                               : LinearGradient(
                                   colors: [acento, acento.withOpacity(0.75)]),
-                          color: _misionCumplida
+                          color: (_misionCumplida || (!_checkinHecho && !kModoDemo))
                               ? RDSColor.surface
                               : null,
                           borderRadius: BorderRadius.circular(10),
@@ -5158,12 +5232,20 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                                     ]
                                   : [
                                       Icon(
-                                        Icons.camera_alt_rounded,
-                                        color: Colors.white, size: 16),
+                                        (!_checkinHecho && !kModoDemo)
+                                            ? Icons.lock_rounded
+                                            : Icons.camera_alt_rounded,
+                                        color: (!_checkinHecho && !kModoDemo)
+                                            ? RDSColor.textMuted : Colors.white,
+                                        size: 16),
                                       const SizedBox(width: 6),
-                                      Text(t('Cumplir misión', 'Complete mission'),
-                                        style: const TextStyle(
-                                          color: Colors.white, fontSize: 13,
+                                      Text((!_checkinHecho && !kModoDemo)
+                                            ? t('Valida tu visita para desbloquear', 'Validate your visit to unlock')
+                                            : t('Cumplir misión', 'Complete mission'),
+                                        style: TextStyle(
+                                          color: (!_checkinHecho && !kModoDemo)
+                                              ? RDSColor.textMuted : Colors.white,
+                                          fontSize: 13,
                                           fontWeight: FontWeight.w800,
                                           fontFamily: 'SpaceGrotesk')),
                                     ]))),
@@ -5354,10 +5436,6 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                     Text(t('Bar cerrado en este momento', 'Bar closed right now'),
                       style: TextStyle(color: Colors.deepOrange, fontSize: 13,
                         fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 2),
-                    Text('Horario: ${_formatearHorario(widget.parada.horario)}',
-                      style: TextStyle(color: Colors.deepOrange.withOpacity(0.7),
-                        fontSize: 11)),
                   ])),
               ])),
           ],
@@ -5809,6 +5887,8 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
 
   // ── Misión épica: cámara → watermark → preview → compartir ───────────────
   Future<void> _cumplirMision(ParadaCircuito p, Color acento) async {
+    // Guard: sin visita validada (GPS) no se puede tomar la foto
+    if (!_checkinHecho && !kModoDemo) return;
     // Bloquear orientación
     await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     try {
@@ -6673,6 +6753,19 @@ class _PasBtnCheckIn extends StatelessWidget {
 /// Abre un enlace de red social: primero intenta la app instalada
 /// (TikTok / Instagram) y, si no hay app que lo maneje, usa el navegador.
 Future<void> _abrirRedSocial(Uri url) async {
+  // Android + TikTok: abrir en una tarea NUEVA (como Instagram), para que
+  // TikTok no quede encima de Rutero y al volver la app siga donde estaba.
+  if (Platform.isAndroid && url.host.contains('tiktok.com')) {
+    try {
+      await AndroidIntent(
+        action: 'action_view',
+        data: url.toString(),
+        package: 'com.zhiliaoapp.musically',
+        flags: <int>[Flag.FLAG_ACTIVITY_NEW_TASK],
+      ).launch();
+      return;
+    } catch (_) {/* sin TikTok instalado → sigue al flujo normal */}
+  }
   try {
     final enApp = await launchUrl(url,
         mode: LaunchMode.externalNonBrowserApplication);

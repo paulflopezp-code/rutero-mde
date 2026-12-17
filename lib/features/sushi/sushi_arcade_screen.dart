@@ -1,6 +1,6 @@
 // ignore_for_file: use_build_context_synchronously
 import 'dart:async';
-import 'dart:io' show File, Directory;
+import 'dart:io' show File, Directory, Platform;
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -11,17 +11,19 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/services.dart' show rootBundle, SystemChrome, DeviceOrientation;
+import 'package:flutter/services.dart' show rootBundle, SystemChrome, DeviceOrientation, Clipboard, ClipboardData;
 import 'package:gal/gal.dart' show Gal;
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart' show getApplicationDocumentsDirectory;
 import 'package:share_plus/share_plus.dart';
+import 'package:android_intent_plus/android_intent.dart';
+import 'package:android_intent_plus/flag.dart';
 import 'package:url_launcher/url_launcher.dart' show canLaunchUrl, launchUrl, LaunchMode;
 
 import '../../design_system_rutero.dart' show RDSColor;
 import '../../core/constants.dart'
-    show t, RuteroAnalytics, esAdmin, kModoDemo, hashtagsPorContexto;
+    show t, kLang, RuteroAnalytics, esAdmin, kModoDemo, hashtagsPorContexto;
 import '../../models/circuito.dart' show CircuitoFestival;
 import '../../services/pasaportes_service.dart' show PasaportesService;
 import '../../models/nivel_pasaporte.dart' show NivelPasaporte;
@@ -318,7 +320,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
     ('📸', t('Foto de tu experiencia con marca de agua', 'Photo of your experience with watermark'), '+100 XP'),
     ('🏁', t('Completar los 10 restaurantes', 'Complete all 10 restaurants'), '+500 XP'),
     ('🔗', t('Compartir en redes sociales', 'Share on social media'), '+50 XP'),
-    ('🏆', t('Liderar el jurado popular', 'Lead the popular jury'), '+200 XP'),
+    ('🏆', t('Liderar el jurado popular (se entrega al cierre)', 'Lead the popular jury (awarded at close)'), '+200 XP'),
   ];
 
   @override
@@ -1083,7 +1085,7 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
         final tieneFotos = snap2.data?.docs
             .where((d) => ((d.data() as Map)['fotoUrl'] as String? ?? '').isNotEmpty)
             .length ?? 0;
-        final miXp = misVotos * 150 + tieneFotos * 50;
+        final miXp = misVotos * 250 + tieneFotos * 100;
         final miNick = FirebaseAuth.instance.currentUser?.displayName
             ?? miUid.substring(0, 8).toUpperCase();
 
@@ -1345,13 +1347,14 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
       if (c.contexto.isNotEmpty)
         _SushiInfoCard(
           titulo: t('🍣 SOBRE ESTE CIRCUITO', '🍣 ABOUT THIS CIRCUIT'),
-          contenido: c.contexto,
+          // En inglés usa contextoEN (lo genera la traducción automática); si aún no existe, cae al español
+          contenido: kLang == 'en' && c.contextoEN.isNotEmpty ? c.contextoEN : c.contexto,
           acento: ArcC.fg3,
         ),
       if (c.instrucciones.isNotEmpty)
         _SushiInfoCard(
           titulo: t('📋 BASES Y CONDICIONES', '📋 TERMS AND CONDITIONS'),
-          contenido: c.instrucciones,
+          contenido: kLang == 'en' && c.instruccionesEN.isNotEmpty ? c.instruccionesEN : c.instrucciones,
           acento: ArcC.fg3,
         ),
       _buildLegal(),
@@ -1500,6 +1503,7 @@ class _SushiFighterDetalleScreenState
   bool _fallbackIntentado = false;
   final _fallbackCodigoCtrl = TextEditingController();
   File? _fotoPlato;    // opcional — foto de la experiencia con marca de agua arcade
+  bool _compartido = false; // true cuando el sistema confirma que se eligió una app para compartir
   File? _fotoFactura;  // obligatoria — foto de la factura (habilita la participación)
 
   // ── Celular del comensal (opcional — para notificar si gana) ──────────────
@@ -1670,9 +1674,9 @@ class _SushiFighterDetalleScreenState
       final distM = Geolocator.distanceBetween(
         pos.latitude, pos.longitude, f.lat, f.lng);
       const radioPermitidoM = 100.0; // 100m — dentro del restaurante
-      // Admin bypass: en modo demo el admin puede validar desde cualquier distancia
-      final bool adminBypass = esAdmin;
-      if (distM <= radioPermitidoM || adminBypass) {
+      // Solo el modo demo (activable por el admin) permite validar a distancia.
+      // En modo real TODOS, incluido el admin, deben estar en el restaurante.
+      if (distM <= radioPermitidoM || kModoDemo) {
         setState(() {
           _gpsConfirmado = true;
           _gpsVerificando = false;
@@ -1774,7 +1778,9 @@ class _SushiFighterDetalleScreenState
 
       if (mounted) {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        setState(() => _fotoPlato = compuesta ?? File(raw.path));
+        setState(() { _fotoPlato = compuesta ?? File(raw.path); _compartido = false; });
+        // Igual que el circuito Rock: la foto queda lista para compartir de inmediato
+        await _compartir();
       }
     } catch (_) {
       await SystemChrome.setPreferredOrientations([
@@ -1939,88 +1945,149 @@ class _SushiFighterDetalleScreenState
       '',
       t('📲 Descarga Rutero MDE y vota: rutero-mde.web.app', '📲 Download Rutero MDE and vote: rutero-mde.web.app'),
     ].join('\n');
-    await showModalBottomSheet(
+    await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: ArcC.bg2,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
-        side: BorderSide(color: ArcC.cyan, width: 1)),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 36, height: 3,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        height: MediaQuery.of(context).size.height * 0.88,
+        decoration: BoxDecoration(
+          color: ArcC.bg2,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+          border: Border.all(color: ArcC.cyan, width: 1)),
+        child: Column(children: [
+          Center(child: Container(
+            margin: const EdgeInsets.only(top: 12),
+            width: 36, height: 3,
             decoration: BoxDecoration(
-              color: ArcC.fg3, borderRadius: BorderRadius.circular(2))),
-          const SizedBox(height: 14),
-          Text(t('📤 COMPARTIR EN REDES', '📤 SHARE ON SOCIAL MEDIA'), style: pxS(7, ArcC.gold)),
+              color: ArcC.fg3, borderRadius: BorderRadius.circular(2)))),
+          const SizedBox(height: 12),
+          Text(t('📤 ¡LISTA PARA COMPARTIR!', '📤 READY TO SHARE!'), style: pxS(7, ArcC.gold)),
           const SizedBox(height: 10),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: Image.file(foto, width: 72, height: 72, fit: BoxFit.cover)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: ArcC.panel,
-                  border: Border.all(color: ArcC.fg3.withOpacity(0.4))),
-                child: Text(texto,
+          // Foto en grande
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.file(foto, fit: BoxFit.cover, width: double.infinity)))),
+          const SizedBox(height: 12),
+          // Texto con hashtags + copiar
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: ArcC.panel,
+                border: Border.all(color: ArcC.fg3.withOpacity(0.4))),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: Text(texto,
                   style: const TextStyle(
                     fontSize: 10, color: ArcC.fg2,
-                    decoration: TextDecoration.none, height: 1.5)))),
-          ]),
-          const SizedBox(height: 14),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            'SushiMDE', 'BatallaDeSushiMDE', 'RuteroMDE', 'Medellín',
-          ].map((h) => Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: ArcC.cyan.withOpacity(0.1),
-              border: Border.all(color: ArcC.cyan.withOpacity(0.5)),
-              borderRadius: BorderRadius.circular(4)),
-            child: Text(h, style: pxS(4.5, ArcC.cyan)),
-          )).toList()),
-          const SizedBox(height: 16),
-          GestureDetector(
-            onTap: () async {
-              Navigator.pop(ctx);
-              await Share.shareXFiles(
-                [XFile(foto.path)],
-                text: texto,
-                subject: t('⚔ Batalla de Sushi MDE 2027', '⚔ Sushi Battle MDE 2027'));
-            },
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              decoration: BoxDecoration(
-                color: ArcC.red,
-                border: Border.all(color: ArcC.gold, width: 2)),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                const Icon(Icons.share_rounded, color: ArcC.gold, size: 16),
+                    decoration: TextDecoration.none, height: 1.5))),
                 const SizedBox(width: 8),
-                Text(t('ABRIR REDES SOCIALES · +50 XP', 'OPEN SOCIAL MEDIA · +50 XP'), style: pxS(6, ArcC.gold)),
+                GestureDetector(
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: texto));
+                    ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
+                      content: Text(t('Texto copiado 📋', 'Text copied 📋')),
+                      duration: const Duration(seconds: 2)));
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: ArcC.cyan.withOpacity(0.1),
+                      border: Border.all(color: ArcC.cyan.withOpacity(0.5))),
+                    child: const Icon(Icons.copy_rounded, color: ArcC.cyan, size: 18))),
               ]))),
+          const SizedBox(height: 12),
+          // Botones: retomar + compartir
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+            child: Row(children: [
+              GestureDetector(
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _tomarFotoPlato();
+                },
+                child: Container(
+                  width: 52, height: 52,
+                  decoration: BoxDecoration(
+                    color: ArcC.panel,
+                    border: Border.all(color: ArcC.fg3.withOpacity(0.6))),
+                  child: const Icon(Icons.camera_alt_rounded, color: ArcC.fg2, size: 22))),
+              const SizedBox(width: 12),
+              Expanded(child: GestureDetector(
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final res = await Share.shareXFiles(
+                    [XFile(foto.path)],
+                    text: texto,
+                    subject: t('⚔ Batalla de Sushi MDE 2027', '⚔ Sushi Battle MDE 2027'));
+                  // Solo cuenta si el usuario realmente eligió una app (no si cerró el menú)
+                  if (res.status == ShareResultStatus.success && mounted) {
+                    setState(() => _compartido = true);
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  decoration: BoxDecoration(
+                    color: ArcC.red,
+                    border: Border.all(color: ArcC.gold, width: 2)),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    const Icon(Icons.share_rounded, color: ArcC.gold, size: 16),
+                    const SizedBox(width: 8),
+                    Flexible(child: Text(
+                      t('COMPARTIR EN REDES · +50 XP', 'SHARE ON SOCIAL MEDIA · +50 XP'),
+                      textAlign: TextAlign.center,
+                      style: pxS(6, ArcC.gold))),
+                  ])))),
+            ])),
         ])));
   }
 
   // ── Fallback directo a Firestore (usado mientras votarSushi CF no esté desplegada) ──
-  Future<void> _registrarVotoSushiFallback({
+  Future<int> _registrarVotoSushiFallback({
     required int presentacion,
     required int sabor,
     required int originalidad,
     String? fotoFacturaUrl,
     String? fotoPlatoUrl,
+    bool conFoto = false,
+    bool conCompartido = false,
     String? celular,
   }) async {
     final currentUser = FirebaseAuth.instance.currentUser;
     final uid = currentUser?.uid ?? '';
-    if (uid.isEmpty) return;
+    if (uid.isEmpty) return 0;
     final db = FirebaseFirestore.instance;
     // powerScore escala 1.0–10.0 (estrellas 1-5 promediadas × 2)
     final powerScore = (((presentacion + sabor + originalidad) / 3.0) * 2)
         .clamp(0.0, 10.0);
-    const xpVoto = 150;
+    const xpVoto = 150;     // calificar el plato
+    const xpCheckin = 100;  // check-in GPS (el voto exige estar en el restaurante)
+    const xpFoto = 100;     // foto de la experiencia
+    const xpCompartir = 50; // compartida de verdad en una app
+    const xpCompletar = 500; // visitó y calificó los 10 restaurantes (una sola vez)
+    // ¿Este voto completa los 10 restaurantes? Cuenta los ya votados + este.
+    int bonusCompletar = 0;
+    try {
+      final pasRef = db.collection('usuarios').doc(uid)
+          .collection('pasaportes').doc(widget.circuito.id);
+      final pasSnap = await pasRef.get().timeout(const Duration(seconds: 6));
+      final yaPagado = (pasSnap.data()?['bonusCompletarSushi'] == true);
+      if (!yaPagado) {
+        final paradasSnap = await pasRef.collection('paradas').get()
+            .timeout(const Duration(seconds: 6));
+        final votados = paradasSnap.docs
+            .where((d) => d.id != f.id && d.data()['votoSushi'] != null)
+            .length + 1;
+        if (votados >= 10) bonusCompletar = xpCompletar;
+      }
+    } catch (_) {
+      // Sin red o timeout: no se da el bono ahora (no bloquea el voto)
+    }
+    final xpTotalVoto = bonusCompletar + xpVoto + xpCheckin + ((conFoto || (fotoPlatoUrl?.isNotEmpty == true) || (fotoFacturaUrl?.isNotEmpty == true)) ? xpFoto : 0) + (conCompartido ? xpCompartir : 0);
     final batch = db.batch();
     final nickname = currentUser?.displayName?.isNotEmpty == true
         ? currentUser!.displayName!
@@ -2047,13 +2114,14 @@ class _SushiFighterDetalleScreenState
     // XP en el circuito del usuario
     batch.set(db.collection('usuarios').doc(uid)
         .collection('pasaportes').doc(widget.circuito.id), {
-      'puntosTotal':      FieldValue.increment(xpVoto),
+      'puntosTotal':      FieldValue.increment(xpTotalVoto),
       'ultimaActividad':  FieldValue.serverTimestamp(),
+      if (bonusCompletar > 0) 'bonusCompletarSushi': true,
     }, SetOptions(merge: true));
 
     // XP global
     batch.set(db.collection('usuarios').doc(uid), {
-      'puntosTotal': FieldValue.increment(xpVoto),
+      'puntosTotal': FieldValue.increment(xpTotalVoto),
     }, SetOptions(merge: true));
 
     // Acumulados en la parada del circuito (para ranking y barras)
@@ -2068,7 +2136,7 @@ class _SushiFighterDetalleScreenState
     }, SetOptions(merge: true));
 
     // Ranking Jurado Popular — doc por uid (el tab Jurado lee de aquí)
-    final tieneFoto = (fotoFacturaUrl?.isNotEmpty == true) || (fotoPlatoUrl?.isNotEmpty == true);
+    final tieneFoto = conFoto || (fotoFacturaUrl?.isNotEmpty == true) || (fotoPlatoUrl?.isNotEmpty == true);
     batch.set(db.collection('circuitos_festivales')
         .doc(widget.circuito.id)
         .collection('ranking_jurado').doc(uid), {
@@ -2077,7 +2145,7 @@ class _SushiFighterDetalleScreenState
       'emoji':    '🍣',
       'votos':    FieldValue.increment(1),
       'fotos':    FieldValue.increment(tieneFoto ? 1 : 0),
-      'xp':       FieldValue.increment(xpVoto + (tieneFoto ? 50 : 0)),
+      'xp':       FieldValue.increment(xpTotalVoto),
     }, SetOptions(merge: true));
 
     await batch.commit().timeout(
@@ -2086,7 +2154,7 @@ class _SushiFighterDetalleScreenState
         debugPrint('⚠️ Sushi batch.commit() timeout — voto posiblemente guardado de todas formas');
         // No lanzamos excepción: el voto puede haberse escrito aunque el ack llegue tarde
       },
-    );
+    );    return bonusCompletar;
   }
 
   Future<void> _votar() async {
@@ -2100,7 +2168,7 @@ class _SushiFighterDetalleScreenState
         duration: const Duration(seconds: 3)));
       return;
     }
-    if (!kModoDemo && _fotoFactura == null) {
+    if (_fotoFactura == null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         backgroundColor: ArcC.red,
         content: Text(t('🧾 PASO 2: toma foto de tu factura para confirmar el consumo', '🧾 STEP 2: take a photo of your receipt to confirm your purchase'),
@@ -2124,12 +2192,14 @@ class _SushiFighterDetalleScreenState
       final ts = DateTime.now().millisecondsSinceEpoch;
 
       // ── 1. Registrar voto en Firestore PRIMERO (no bloquear por Storage) ─
-      await _registrarVotoSushiFallback(
+      final bonusCompletar = await _registrarVotoSushiFallback(
         presentacion:   _starP,
         sabor:          _starS,
         originalidad:   _starO,
         fotoFacturaUrl: null,  // se actualiza después si Storage sube
         fotoPlatoUrl:   null,
+        conFoto:        _fotoPlato != null,
+        conCompartido:  _fotoPlato != null && _compartido,
         celular:        _celularCtrl.text.trim(),
       );
 
@@ -2173,7 +2243,7 @@ class _SushiFighterDetalleScreenState
           debugPrint('⚠️ Storage sushi (background, no crítico): $e');
         }
       }());
-      const xpGanado = 150;
+      final xpGanado = bonusCompletar + 250 + (_fotoPlato != null ? 100 : 0) + (_fotoPlato != null && _compartido ? 50 : 0);
 
       // ── 3. Registrar foto en colección fotos (storageUrl se actualizará en background) ─
       final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -2329,8 +2399,8 @@ class _SushiFighterDetalleScreenState
   @override
   Widget build(BuildContext context) {
     final rank = widget.rank;
-    final facturaLista = kModoDemo || _fotoFactura != null;
-    final fotoPlatoLista = kModoDemo || _fotoPlato != null; // opcional
+    final facturaLista = _fotoFactura != null; // también en demo: el admin hace el mismo recorrido del comensal
+    final fotoPlatoLista = _fotoPlato != null; // opcional
     final calificacionLista = _starP > 0 && _starS > 0 && _starO > 0;
     final votoListo = (kModoDemo || _gpsConfirmado) && facturaLista && calificacionLista;
 
@@ -2677,21 +2747,21 @@ class _SushiFighterDetalleScreenState
                 const SizedBox(height: 10),
                 _flujoStep(1, t('📍 CONFIRMAR UBICACIÓN', '📍 CONFIRM LOCATION'),
                   _gpsConfirmado
-                    ? t('✅ GPS verificado · estás en el restaurante · +50 XP', '✅ GPS verified · you are at the restaurant · +50 XP')
+                    ? t('✅ GPS verificado · estás en el restaurante · +100 XP', '✅ GPS verified · you are at the restaurant · +100 XP')
                     : t('Debes estar dentro del restaurante para activar la misión', 'You must be inside the restaurant to start the mission'),
                   active: !_gpsConfirmado,
                   done: _gpsConfirmado),
                 const SizedBox(height: 4),
                 _flujoStep(2, t('🧾 FOTO DE LA FACTURA', '🧾 RECEIPT PHOTO'),
                   facturaLista
-                    ? t('✅ Factura registrada · consumo confirmado · +50 XP', '✅ Receipt registered · purchase confirmed · +50 XP')
+                    ? t('✅ Factura registrada · consumo confirmado', '✅ Receipt registered · purchase confirmed')
                     : t('Toma foto de tu factura — confirma que consumiste aquí', 'Take a photo of your receipt — confirms you ate here'),
                   active: _gpsConfirmado && !facturaLista,
                   done: facturaLista),
                 const SizedBox(height: 4),
                 _flujoStep(3, t('⭐ CALIFICAR AL FIGHTER', '⭐ RATE THE FIGHTER'),
                   calificacionLista
-                    ? t('✅ Calificación enviada · +50 XP', '✅ Rating sent · +50 XP')
+                    ? t('✅ Calificación enviada · +150 XP', '✅ Rating sent · +150 XP')
                     : t('Presentación · Sabor · Originalidad', 'Presentation · Taste · Originality'),
                   active: facturaLista && !calificacionLista,
                   done: calificacionLista),
@@ -2802,7 +2872,7 @@ class _SushiFighterDetalleScreenState
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       const Icon(Icons.gps_fixed_rounded, color: ArcC.green, size: 14),
                       const SizedBox(width: 8),
-                      Text(t('✅ UBICACIÓN CONFIRMADA · +50 XP', '✅ LOCATION CONFIRMED · +50 XP'), style: pxS(5.5, ArcC.green)),
+                      Text(t('✅ UBICACIÓN CONFIRMADA · +100 XP', '✅ LOCATION CONFIRMED · +100 XP'), style: pxS(5.5, ArcC.green)),
                     ])),
 
                   // ── PASO 2: Foto de la factura ──────────────────────────
@@ -2858,7 +2928,7 @@ class _SushiFighterDetalleScreenState
                     // ── Factura OK badge ──────────────────────────────────
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       margin: const EdgeInsets.only(bottom: 12),
                       decoration: BoxDecoration(
                         color: ArcC.gold.withOpacity(0.08),
@@ -2866,8 +2936,12 @@ class _SushiFighterDetalleScreenState
                       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                         const Text('🧾', style: TextStyle(fontSize: 14)),
                         const SizedBox(width: 8),
-                        Text('✅ FACTURA REGISTRADA · consumo confirmado · +50 XP',
-                          style: pxS(5.5, ArcC.gold)),
+                        Flexible(child: Text(
+                          t('✅ FACTURA REGISTRADA · consumo confirmado',
+                            '✅ RECEIPT REGISTERED · purchase confirmed'),
+                          textAlign: TextAlign.center,
+                          softWrap: true,
+                          style: pxS(5.5, ArcC.gold))),
                       ])),
 
                     // ── PASO 3: Calificar ─────────────────────────────────
@@ -2908,22 +2982,36 @@ class _SushiFighterDetalleScreenState
                                 style: const TextStyle(fontSize: 10, color: ArcC.fg2,
                                   decoration: TextDecoration.none)),
                             ]))),
-                    // Botón compartir — solo visible si hay foto del plato
+                    // Compartir: la foto ya abre la hoja sola. Esta línea solo aparece
+                    // si cerraste sin compartir; cuando se comparte, pasa a "COMPARTIDA".
                     if (fotoPlatoLista) ...[
                       const SizedBox(height: 8),
-                      GestureDetector(
-                        onTap: _compartir,
-                        child: Container(
+                      if (_compartido)
+                        Container(
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF1A0A2E),
-                            border: Border.all(color: ArcC.cyan.withOpacity(0.7), width: 1.5)),
-                          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            const Icon(Icons.share_rounded, color: ArcC.cyan, size: 15),
-                            const SizedBox(width: 8),
-                            Text(t('COMPARTIR EN REDES · +50 XP', 'SHARE ON SOCIAL MEDIA · +50 XP'), style: pxS(5.5, ArcC.cyan)),
-                          ]))),
+                            color: ArcC.green.withOpacity(0.1),
+                            border: Border.all(color: ArcC.green, width: 1.5)),
+                          child: Center(child: Text(
+                            t('✅ COMPARTIDA EN REDES · +50 XP', '✅ SHARED ON SOCIAL MEDIA · +50 XP'),
+                            textAlign: TextAlign.center, style: pxS(5.5, ArcC.green))))
+                      else
+                        GestureDetector(
+                          onTap: _compartir,
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF1A0A2E),
+                              border: Border.all(color: ArcC.cyan.withOpacity(0.7), width: 1.5)),
+                            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              const Icon(Icons.share_rounded, color: ArcC.cyan, size: 15),
+                              const SizedBox(width: 8),
+                              Flexible(child: Text(
+                                t('AÚN NO COMPARTES · TOCA PARA COMPARTIR +50 XP', 'NOT SHARED YET · TAP TO SHARE +50 XP'),
+                                textAlign: TextAlign.center, style: pxS(5.5, ArcC.cyan))),
+                            ]))),
                     ],
                   ],  // end else facturaLista
                 ], // end else _gpsConfirmado
@@ -3465,7 +3553,8 @@ class _SushiAdminParadaScreenState extends State<SushiAdminParadaScreen> {
           .doc(widget.circuitoId)
           .collection('paradas')
           .doc(widget.paradaId)
-          .get();
+          .get()
+          .timeout(const Duration(seconds: 20));
       if (!mounted) return;
       final data = snap.data() ?? {};
       final ts   = data['palabraActualUpdatedAt'] as Timestamp?;
@@ -3494,7 +3583,7 @@ class _SushiAdminParadaScreenState extends State<SushiAdminParadaScreen> {
       final result = await callable.call({
         'paradaId':   widget.paradaId,
         'circuitoId': widget.circuitoId,
-      });
+      }).timeout(const Duration(seconds: 25));
       if (!mounted) return;
       final data     = result.data as Map<String, dynamic>;
       final palabra  = data['palabraActual'] as String? ?? '';
@@ -3510,13 +3599,19 @@ class _SushiAdminParadaScreenState extends State<SushiAdminParadaScreen> {
       if (!mounted) return;
       setState(() {
         _generando = false;
-        _errorMsg  = e.message ?? 'No tienes permisos para generar la clave';
+        _errorMsg  = '${e.message ?? 'No se pudo generar la clave'} [${e.code}]';
+      });
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() {
+        _generando = false;
+        _errorMsg  = 'La función tardó demasiado (más de 25 s) · revisa que generarPalabraSecreta esté desplegada';
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _generando = false;
-        _errorMsg  = 'Error de conexión · intenta de nuevo';
+        _errorMsg  = 'Error: $e';
       });
     }
   }
@@ -3640,6 +3735,19 @@ class _SushiAdminParadaScreenState extends State<SushiAdminParadaScreen> {
 /// Abre un enlace de red social: primero intenta la app instalada
 /// (TikTok / Instagram) y, si no hay app que lo maneje, usa el navegador.
 Future<void> _abrirRedSocial(Uri url) async {
+  // Android + TikTok: abrir en una tarea NUEVA (como Instagram), para que
+  // TikTok no quede encima de Rutero y al volver la app siga donde estaba.
+  if (Platform.isAndroid && url.host.contains('tiktok.com')) {
+    try {
+      await AndroidIntent(
+        action: 'action_view',
+        data: url.toString(),
+        package: 'com.zhiliaoapp.musically',
+        flags: <int>[Flag.FLAG_ACTIVITY_NEW_TASK],
+      ).launch();
+      return;
+    } catch (_) {/* sin TikTok instalado → sigue al flujo normal */}
+  }
   try {
     final enApp = await launchUrl(url,
         mode: LaunchMode.externalNonBrowserApplication);

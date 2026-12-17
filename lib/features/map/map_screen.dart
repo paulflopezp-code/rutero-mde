@@ -36,7 +36,6 @@ import 'dart:ui' as ui;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -1949,7 +1948,7 @@ class _MisFotosScreenState extends State<MisFotosScreen> {
                                 child: Stack(fit: StackFit.expand, children: [
                                   // Foto: URL real > archivo local > placeholder
                                   url != null
-                                    ? Image(image: CachedNetworkImageProvider(url), fit: BoxFit.cover,
+                                    ? Image.network(url, fit: BoxFit.cover,
                                         loadingBuilder: (_, child, progress) => progress == null
                                           ? child
                                           : Container(color: RDSColor.surface,
@@ -2048,7 +2047,7 @@ class _MisFotosScreenState extends State<MisFotosScreen> {
                   if (localPath != null && localPath.isNotEmpty && File(localPath).existsSync()) {
                     return Image.file(File(localPath), fit: BoxFit.cover, width: double.infinity);
                   } else if (url != null) {
-                    return Image(image: CachedNetworkImageProvider(url), fit: BoxFit.cover, width: double.infinity,
+                    return Image.network(url, fit: BoxFit.cover, width: double.infinity,
                       errorBuilder: (_, __, ___) => _placeholderFoto(emoji, acento));
                   }
                   return _placeholderFoto(emoji, acento);

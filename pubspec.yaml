@@ -1,7 +1,7 @@
 name: rutero_mde
 description: "A new Flutter project."
 publish_to: 'none'
-version: 1.0.26+45
+version: 1.0.26+46
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -41,6 +41,7 @@ dependencies:
   material_symbols_icons: ^4.2799.0  # Fase 2 Design System â€” BottomNav, chips, acciones
   mobile_scanner: ^7.5.0
   cached_network_image: ^4.0.3
+  android_intent_plus: ^6.1.0
 
 dev_dependencies:
   flutter_test:

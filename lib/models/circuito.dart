@@ -88,6 +88,8 @@ class ParadaCircuito {
   /// El operador del lugar lo ve en Firebase Console y lo da al visitante.
   /// Rota manualmente. Si está vacío el fallback por código no está disponible.
   final String codigoFallback;
+  /// UIDs de los encargados del bar: pueden generar la clave desde el engrane ⚙
+  final List<String> adminUids;
 
   const ParadaCircuito({
     required this.id,
@@ -130,6 +132,7 @@ class ParadaCircuito {
     this.descripcionEvento = '',
     this.eventoHora = '',
     this.codigoFallback = '',
+    this.adminUids = const [],
   });
 
   factory ParadaCircuito.fromFirestore(String docId, Map<String, dynamic> d) {
@@ -197,6 +200,9 @@ class ParadaCircuito {
       // codigoFallback: vacío → fallback por código no disponible en esta parada.
       // El operador lo configura en Firebase Console; rota manualmente.
       codigoFallback: d['codigoFallback']?.toString() ?? '',
+      adminUids: (d['adminUids'] is List)
+          ? (d['adminUids'] as List).map((e) => e.toString()).toList()
+          : const [],
     );
   }
 }
