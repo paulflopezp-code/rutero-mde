@@ -94,6 +94,108 @@ final List<CategoriaEmergencia> kDirectorioEmergencias = [
         telefono: '132', emoji: '🚑'),
     ]),
   CategoriaEmergencia(
+    titulo: 'Ayuda y denuncia', tituloEN: 'Help and reporting', emoji: '🛡️',
+    contactos: [
+      ContactoEmergencia(
+        nombre: 'Policía de Turismo', nombreEN: 'Tourism Police',
+        detalle: 'Atención a turistas. Línea de la Policía de Turismo de Medellín.',
+        detalleEN: 'Assistance for tourists. Medellín Tourism Police line.',
+        telefono: '+57 304 628 93 57', emoji: '🧭'),
+      ContactoEmergencia(
+        nombre: 'Línea de información de la Alcaldía', nombreEN: 'City Hall information line',
+        detalle: 'Información turística y de la ciudad.',
+        detalleEN: 'Tourist and city information.',
+        telefono: '57 604 444 41 44', emoji: 'ℹ️'),
+      ContactoEmergencia(
+        nombre: 'Policía Nacional', nombreEN: 'National Police',
+        detalle: 'Línea directa de la Policía Nacional.',
+        detalleEN: 'National Police direct line.',
+        telefono: '112', emoji: '👮'),
+      ContactoEmergencia(
+        nombre: 'Fiscalía General de la Nación', nombreEN: 'Attorney General\'s Office',
+        detalle: 'Denuncias de violencia o delitos.',
+        detalleEN: 'Report violence or crimes.',
+        telefono: '122', emoji: '⚖️'),
+      ContactoEmergencia(
+        nombre: 'Gaula — extorsión o secuestro', nombreEN: 'Gaula — extortion or kidnapping',
+        detalle: 'Atención de casos de extorsión o secuestro.',
+        detalleEN: 'Extortion and kidnapping cases.',
+        telefono: '165', emoji: '🚨'),
+      ContactoEmergencia(
+        nombre: 'Violencia contra las mujeres', nombreEN: 'Violence against women',
+        detalle: 'Línea de atención por violencia contra las mujeres.',
+        detalleEN: 'Helpline for violence against women.',
+        telefono: '123', emoji: '💜'),
+      ContactoEmergencia(
+        nombre: 'ICBF — protección de menores', nombreEN: 'ICBF — child protection',
+        detalle: 'Atención y denuncia de casos que involucren menores.',
+        detalleEN: 'Care and reporting of cases involving minors.',
+        telefono: '141', emoji: '🧒'),
+      ContactoEmergencia(
+        nombre: '¿Te sientes en riesgo? Pregunta por Ángela', nombreEN: 'Feel at risk? Ask for Ángela',
+        detalle: 'En bares, restaurantes y establecimientos aliados di: "Quiero hablar con Ángela". El personal activa un protocolo de acompañamiento para ayudarte a salir de la situación de forma segura.',
+        detalleEN: 'At partner bars, restaurants and venues say: "Quiero hablar con Ángela" ("I want to talk to Ángela"). Staff will start a support protocol to help you get out of the situation safely.',
+        telefono: '', emoji: '🌸'),
+    ]),
+  CategoriaEmergencia(
+    titulo: 'CAI — puntos de apoyo', tituloEN: 'CAI — support points', emoji: '🏛️',
+    contactos: [
+      ContactoEmergencia(
+        nombre: 'CAI Poblado', nombreEN: 'CAI Poblado',
+        detalle: 'El Poblado. Carrera 43A #9-09.',
+        detalleEN: 'El Poblado. Carrera 43A #9-09.',
+        telefono: '', emoji: '📍',
+        direccionMaps: 'CAI Poblado, Carrera 43A #9-09, Medellín'),
+      ContactoEmergencia(
+        nombre: 'CAI Bostón', nombreEN: 'CAI Bostón',
+        detalle: 'Centro. Calle 52 #39-12.',
+        detalleEN: 'Downtown. Calle 52 #39-12.',
+        telefono: '', emoji: '📍',
+        direccionMaps: 'CAI Bostón, Calle 52 #39-12, Medellín'),
+      ContactoEmergencia(
+        nombre: 'CAI Parque Bolívar', nombreEN: 'CAI Parque Bolívar',
+        detalle: 'Centro. Carrera 49 #54-12.',
+        detalleEN: 'Downtown. Carrera 49 #54-12.',
+        telefono: '', emoji: '📍',
+        direccionMaps: 'CAI Parque Bolívar, Carrera 49 #54-12, Medellín'),
+      ContactoEmergencia(
+        nombre: 'CAI Parque San Antonio', nombreEN: 'CAI Parque San Antonio',
+        detalle: 'Centro. Carrera 46 #44-109.',
+        detalleEN: 'Downtown. Carrera 46 #44-109.',
+        telefono: '', emoji: '📍',
+        direccionMaps: 'CAI Parque San Antonio, Carrera 46 #44-109, Medellín'),
+      ContactoEmergencia(
+        nombre: 'CAI La Castellana', nombreEN: 'CAI La Castellana',
+        detalle: 'Laureles / Estadio. Calle 32EE #83B-123.',
+        detalleEN: 'Laureles / Estadio. Calle 32EE #83B-123.',
+        telefono: '', emoji: '📍',
+        direccionMaps: 'CAI La Castellana, Calle 32EE #83B-123, Medellín'),
+      ContactoEmergencia(
+        nombre: 'CAI La Macarena', nombreEN: 'CAI La Macarena',
+        detalle: 'Laureles / Eventos. Carrera 63A #44-140.',
+        detalleEN: 'Laureles / Events. Carrera 63A #44-140.',
+        telefono: '', emoji: '📍',
+        direccionMaps: 'CAI La Macarena, Carrera 63A #44-140, Medellín'),
+      ContactoEmergencia(
+        nombre: 'CAI San Michel', nombreEN: 'CAI San Michel',
+        detalle: 'Comuna 13 / San Javier. Calle 39F #108-75.',
+        detalleEN: 'Comuna 13 / San Javier. Calle 39F #108-75.',
+        telefono: '', emoji: '📍',
+        direccionMaps: 'CAI San Michel, Calle 39F #108-75, Medellín'),
+      ContactoEmergencia(
+        nombre: 'CAI Bello Oriente', nombreEN: 'CAI Bello Oriente',
+        detalle: 'Comuna 3 / Manrique. Calle 86B #22B-82.',
+        detalleEN: 'Comuna 3 / Manrique. Calle 86B #22B-82.',
+        telefono: '', emoji: '📍',
+        direccionMaps: 'CAI Bello Oriente, Calle 86B #22B-82, Medellín'),
+      ContactoEmergencia(
+        nombre: 'Estación de Policía Manrique', nombreEN: 'Manrique Police Station',
+        detalle: 'Comuna 3 / Manrique. Carrera 36 #85B-23.',
+        detalleEN: 'Comuna 3 / Manrique. Carrera 36 #85B-23.',
+        telefono: '', emoji: '📍',
+        direccionMaps: 'Estación de Policía Manrique, Carrera 36 #85B-23, Medellín'),
+    ]),
+  CategoriaEmergencia(
     titulo: 'Salud', tituloEN: 'Health', emoji: '🏥',
     contactos: [
       ContactoEmergencia(
@@ -199,6 +301,48 @@ final List<CategoriaEmergencia> kDirectorioEmergencias = [
         detalle: 'El consulado honorario de Italia en Medellín fue suspendido. Ciudadanos italianos deben dirigirse a la Embajada en Bogotá.',
         detalleEN: 'The Italian honorary consulate in Medellín has been suspended. Italian citizens should contact the Embassy in Bogotá.',
         telefono: '', emoji: '🇮🇹'),
+      ContactoEmergencia(
+        nombre: 'Chile', nombreEN: 'Chile',
+        detalle: 'Cra. 43A #7A-50, El Poblado. Confirma por teléfono antes de ir.',
+        detalleEN: 'Cra. 43A #7A-50, El Poblado. Confirm by phone before going.',
+        telefono: '', emoji: '🇨🇱',
+        direccionMaps: 'Carrera 43A #7A-50, El Poblado, Medellín'),
+      ContactoEmergencia(
+        nombre: 'Perú', nombreEN: 'Peru',
+        detalle: 'Cra. 43A #1 Sur-31, El Poblado. Confirma por teléfono antes de ir.',
+        detalleEN: 'Cra. 43A #1 Sur-31, El Poblado. Confirm by phone before going.',
+        telefono: '', emoji: '🇵🇪',
+        direccionMaps: 'Carrera 43A #1 Sur-31, El Poblado, Medellín'),
+      ContactoEmergencia(
+        nombre: 'Panamá', nombreEN: 'Panama',
+        detalle: 'Cl. 10 #42-45, El Poblado. Confirma por teléfono antes de ir.',
+        detalleEN: 'Cl. 10 #42-45, El Poblado. Confirm by phone before going.',
+        telefono: '', emoji: '🇵🇦',
+        direccionMaps: 'Calle 10 #42-45, El Poblado, Medellín'),
+      ContactoEmergencia(
+        nombre: 'Venezuela', nombreEN: 'Venezuela',
+        detalle: 'Cl. 42 #79-06, Laureles / Occidente. Confirma por teléfono antes de ir.',
+        detalleEN: 'Cl. 42 #79-06, Laureles / West. Confirm by phone before going.',
+        telefono: '', emoji: '🇻🇪',
+        direccionMaps: 'Calle 42 #79-06, Medellín'),
+      ContactoEmergencia(
+        nombre: 'Bélgica', nombreEN: 'Belgium',
+        detalle: 'Diagonal 75B #2A-120, Laureles / Occidente. Confirma por teléfono antes de ir.',
+        detalleEN: 'Diagonal 75B #2A-120, Laureles / West. Confirm by phone before going.',
+        telefono: '', emoji: '🇧🇪',
+        direccionMaps: 'Diagonal 75B #2A-120, Medellín'),
+      ContactoEmergencia(
+        nombre: 'Alemania', nombreEN: 'Germany',
+        detalle: 'Cra. 48 #26 Sur-181, Envigado. Confirma por teléfono antes de ir.',
+        detalleEN: 'Cra. 48 #26 Sur-181, Envigado. Confirm by phone before going.',
+        telefono: '', emoji: '🇩🇪',
+        direccionMaps: 'Carrera 48 #26 Sur-181, Envigado'),
+      ContactoEmergencia(
+        nombre: 'Brasil', nombreEN: 'Brazil',
+        detalle: 'Cra. 42 #54A-155, Itagüí. Confirma por teléfono antes de ir.',
+        detalleEN: 'Cra. 42 #54A-155, Itagüí. Confirm by phone before going.',
+        telefono: '', emoji: '🇧🇷',
+        direccionMaps: 'Carrera 42 #54A-155, Itagüí'),
     ]),
 ];
 
@@ -976,6 +1120,26 @@ const List<_PalabraPaisa> kDiccionarioPaisa = [
 // ─────────────────────────────────────────────────────────────────────────
 //  PANTALLA — Moneda + Jerga Paisa
 // ─────────────────────────────────────────────────────────────────────────
+class _Moneda {
+  final String code, flag, es, en;
+  const _Moneda(this.code, this.flag, this.es, this.en);
+}
+
+const List<_Moneda> _kMonedas = [
+  _Moneda('USD', '🇺🇸', 'Dólar estadounidense', 'US dollar'),
+  _Moneda('EUR', '🇪🇺', 'Euro', 'Euro'),
+  _Moneda('GBP', '🇬🇧', 'Libra esterlina', 'British pound'),
+  _Moneda('CAD', '🇨🇦', 'Dólar canadiense', 'Canadian dollar'),
+  _Moneda('AUD', '🇦🇺', 'Dólar australiano', 'Australian dollar'),
+  _Moneda('BRL', '🇧🇷', 'Real brasileño', 'Brazilian real'),
+  _Moneda('MXN', '🇲🇽', 'Peso mexicano', 'Mexican peso'),
+  _Moneda('ARS', '🇦🇷', 'Peso argentino', 'Argentine peso'),
+  _Moneda('CLP', '🇨🇱', 'Peso chileno', 'Chilean peso'),
+  _Moneda('PEN', '🇵🇪', 'Sol peruano', 'Peruvian sol'),
+  _Moneda('CHF', '🇨🇭', 'Franco suizo', 'Swiss franc'),
+  _Moneda('JPY', '🇯🇵', 'Yen japonés', 'Japanese yen'),
+];
+
 class MonedaYJergaScreen extends StatefulWidget {
   const MonedaYJergaScreen({super.key});
   @override
@@ -983,11 +1147,17 @@ class MonedaYJergaScreen extends StatefulWidget {
 }
 
 class _MonedaYJergaScreenState extends State<MonedaYJergaScreen> {
-  double? _tasaUsdCop;
+  // TRM oficial (Superfinanciera, datos.gov.co): COP por 1 USD
+  double? _trmCop;
+  DateTime? _fechaTrm;
+  // Tasas de mercado USD → X (para las demás monedas y como respaldo de la TRM)
+  Map<String, double> _tasasUsd = {};
+  DateTime? _fechaMercado;
   bool _cargando = true;
   bool _esOffline = false;
-  final TextEditingController _usdCtrl = TextEditingController(text: '1');
-  double _copResultado = 0;
+  String _moneda = 'USD';
+  bool _haciaCop = true; // true: moneda → COP · false: COP → moneda
+  final TextEditingController _montoCtrl = TextEditingController(text: '1');
   Set<String> _palabrasAprendidas = {};
 
   @override
@@ -1012,51 +1182,269 @@ class _MonedaYJergaScreenState extends State<MonedaYJergaScreen> {
 
   Future<void> _cargarTasa() async {
     final prefs = await SharedPreferences.getInstance();
+    double? trm;
+    DateTime? fTrm;
+    final Map<String, double> rates = {};
+    DateTime? fMer;
+
+    // 1) TRM oficial (Superfinanciera) — datos abiertos del Gobierno de Colombia
     try {
-      final response = await http
-        .get(Uri.parse('https://open.er-api.com/v6/latest/USD'))
-        .timeout(const Duration(seconds: 6));
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final tasa = (data['rates']?['COP'] as num?)?.toDouble();
-        if (tasa != null) {
-          await prefs.setDouble('tasa_usd_cop_cache', tasa);
-          await prefs.setString('tasa_usd_cop_fecha', DateTime.now().toIso8601String());
-          if (mounted) setState(() {
-            _tasaUsdCop = tasa;
-            _cargando = false;
-            _esOffline = false;
-            _recalcular();
-          });
-          return;
+      final hoy = DateTime.now();
+      String d2(int n) => n.toString().padLeft(2, '0');
+      final tope = '${hoy.year}-${d2(hoy.month)}-${d2(hoy.day)}T23:59:59';
+      final uri = Uri.https('www.datos.gov.co', '/resource/32sa-8pi3.json', {
+        '\$where': "vigenciadesde <= '$tope'",
+        '\$order': 'vigenciadesde DESC',
+        '\$limit': '1',
+      });
+      final r = await http.get(uri).timeout(const Duration(seconds: 7));
+      if (r.statusCode == 200) {
+        final lista = json.decode(r.body);
+        if (lista is List && lista.isNotEmpty && lista.first is Map) {
+          trm = double.tryParse('${lista.first['valor']}');
+          final desde = '${lista.first['vigenciadesde']}';
+          if (desde.length >= 10) fTrm = DateTime.tryParse(desde.substring(0, 10));
         }
       }
-      throw Exception('Respuesta inválida');
     } catch (e) {
-      debugPrint('⚠️ Error obteniendo tasa USD/COP: $e');
-      final cache = prefs.getDouble('tasa_usd_cop_cache');
-      if (mounted) setState(() {
-        _tasaUsdCop = cache;
-        _cargando = false;
-        _esOffline = true;
-        _recalcular();
-      });
+      debugPrint('⚠️ TRM oficial: $e');
     }
+
+    // 2) Tasas de mercado (todas las monedas) — fuente principal
+    try {
+      final r = await http
+          .get(Uri.parse('https://open.er-api.com/v6/latest/USD'))
+          .timeout(const Duration(seconds: 7));
+      if (r.statusCode == 200) {
+        final m = json.decode(r.body)['rates'];
+        if (m is Map) {
+          m.forEach((k, v) { if (v is num) rates[k.toString()] = v.toDouble(); });
+          if (rates.isNotEmpty) fMer = DateTime.now();
+        }
+      }
+    } catch (e) {
+      debugPrint('⚠️ Tasas de mercado (principal): $e');
+    }
+
+    // 3) Respaldo si la fuente principal falla
+    if (rates.isEmpty) {
+      try {
+        final r = await http
+            .get(Uri.parse('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json'))
+            .timeout(const Duration(seconds: 7));
+        if (r.statusCode == 200) {
+          final m = json.decode(r.body)['usd'];
+          if (m is Map) {
+            m.forEach((k, v) { if (v is num) rates[k.toString().toUpperCase()] = v.toDouble(); });
+            if (rates.isNotEmpty) fMer = DateTime.now();
+          }
+        }
+      } catch (e) {
+        debugPrint('⚠️ Tasas de mercado (respaldo): $e');
+      }
+    }
+
+    final huboDatosEnVivo = trm != null || rates.isNotEmpty;
+
+    // Guardar en el celular lo que sí llegó
+    if (huboDatosEnVivo) {
+      try {
+        await prefs.setString('monedas_cache_v2', json.encode({
+          'trm': trm,
+          'fTrm': fTrm?.toIso8601String(),
+          'rates': rates.isEmpty ? null : rates,
+          'fMer': fMer?.toIso8601String(),
+        }));
+      } catch (_) {}
+    }
+
+    // Completar con lo guardado lo que haya faltado (sin conexión, por ejemplo)
+    try {
+      final raw = prefs.getString('monedas_cache_v2');
+      if (raw != null) {
+        final c = json.decode(raw) as Map<String, dynamic>;
+        if (trm == null && c['trm'] is num) {
+          trm = (c['trm'] as num).toDouble();
+          fTrm = DateTime.tryParse('${c['fTrm']}');
+        }
+        if (rates.isEmpty && c['rates'] is Map) {
+          (c['rates'] as Map).forEach((k, v) { if (v is num) rates[k.toString()] = v.toDouble(); });
+          fMer = DateTime.tryParse('${c['fMer']}');
+        }
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
+    setState(() {
+      _trmCop = trm;
+      _fechaTrm = fTrm;
+      _tasasUsd = rates;
+      _fechaMercado = fMer;
+      _esOffline = !huboDatosEnVivo;
+      _cargando = false;
+    });
   }
 
-  void _recalcular() {
-    final usd = double.tryParse(_usdCtrl.text.replaceAll(',', '.')) ?? 0;
-    setState(() => _copResultado = usd * (_tasaUsdCop ?? 0));
+  /// COP por 1 USD: TRM oficial; si no hay, la tasa de mercado.
+  double? get _copPorUsd => _trmCop ?? _tasasUsd['COP'];
+
+  /// COP por 1 unidad de [code]. Parte de la TRM y la cruza con la tasa de mercado.
+  double? _copPorUnidad(String code) {
+    final usd = _copPorUsd;
+    if (usd == null) return null;
+    if (code == 'USD') return usd;
+    final r = _tasasUsd[code];
+    if (r == null || r == 0) return null;
+    return usd / r;
   }
 
-  String _formatoCop(double v) {
-    final s = v.round().toString();
+  double _montoIngresado() =>
+      double.tryParse(_montoCtrl.text.trim().replaceAll(',', '.')) ?? 0;
+
+  String _fmt(double v, {int dec = 0}) {
+    final neg = v < 0;
+    final fijo = v.abs().toStringAsFixed(dec);
+    final partes = fijo.split('.');
+    final ent = partes[0];
     final buf = StringBuffer();
-    for (int i = 0; i < s.length; i++) {
-      if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
-      buf.write(s[i]);
+    for (int i = 0; i < ent.length; i++) {
+      if (i > 0 && (ent.length - i) % 3 == 0) buf.write('.');
+      buf.write(ent[i]);
     }
-    return '\$$buf';
+    return '${neg ? '-' : ''}$buf${dec > 0 ? ',${partes[1]}' : ''}';
+  }
+
+  String _fechaCorta(DateTime d) {
+    const es = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+    const en = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    final mes = (kLang == 'en' ? en : es)[d.month - 1];
+    return '${d.day} $mes ${d.year}';
+  }
+
+  Widget _buildConversor() {
+    final cpu = _copPorUnidad(_moneda);
+    final monto = _montoIngresado();
+    double? resultado;
+    if (cpu != null) resultado = _haciaCop ? monto * cpu : monto / cpu;
+    final textoResultado = resultado == null
+        ? '—'
+        : (_haciaCop
+            ? '\$${_fmt(resultado)} COP'
+            : '${_fmt(resultado, dec: 2)} $_moneda');
+    final infoMoneda = _kMonedas.firstWhere((m) => m.code == _moneda);
+    final fechaOficial = _fechaTrm;
+    final fechaMercado = _fechaMercado;
+
+    String fuente;
+    if (_trmCop != null && fechaOficial != null) {
+      fuente = _moneda == 'USD'
+          ? t('TRM oficial (Superfinanciera) · ${_fechaCorta(fechaOficial)}',
+              'Official TRM (Superfinanciera) · ${_fechaCorta(fechaOficial)}')
+          : t('Basado en la TRM oficial del ${_fechaCorta(fechaOficial)} y tasas de mercado',
+              'Based on the official TRM of ${_fechaCorta(fechaOficial)} and market rates');
+    } else if (fechaMercado != null) {
+      fuente = t('Tasa de mercado · ${_fechaCorta(fechaMercado)}',
+                 'Market rate · ${_fechaCorta(fechaMercado)}');
+    } else {
+      fuente = t('Tasa de referencia', 'Reference rate');
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      // Selector de moneda
+      SizedBox(height: 36, child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: _kMonedas.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final m = _kMonedas[i];
+          final sel = m.code == _moneda;
+          return GestureDetector(
+            onTap: () => setState(() => _moneda = m.code),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: sel ? RDSColor.gold.withOpacity(0.15) : Colors.transparent,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: sel ? RDSColor.gold : Colors.white.withOpacity(0.12))),
+              child: Text('${m.flag} ${m.code}',
+                style: TextStyle(
+                  color: sel ? RDSColor.gold : RDSColor.textMuted,
+                  fontSize: 12, fontWeight: sel ? FontWeight.w800 : FontWeight.w500))));
+        })),
+      const SizedBox(height: 4),
+      Text(t(infoMoneda.es, infoMoneda.en),
+        style: TextStyle(color: RDSColor.textMuted.withOpacity(0.7), fontSize: 11)),
+      const SizedBox(height: 12),
+      // Monto + invertir dirección
+      Row(children: [
+        Expanded(child: TextField(
+          controller: _montoCtrl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: const TextStyle(color: RDSColor.textPrimary, fontSize: 22, fontWeight: FontWeight.w700),
+          decoration: InputDecoration(
+            prefixText: '${_haciaCop ? _moneda : 'COP'} \$ ',
+            prefixStyle: const TextStyle(color: RDSColor.gold, fontSize: 16, fontWeight: FontWeight.w700),
+            border: InputBorder.none),
+          onChanged: (_) => setState(() {}))),
+        GestureDetector(
+          onTap: () => setState(() => _haciaCop = !_haciaCop),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: RDSColor.gold.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: RDSColor.gold.withOpacity(0.35))),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.swap_vert_rounded, color: RDSColor.gold, size: 18),
+              const SizedBox(width: 4),
+              Text(_haciaCop ? '→ COP' : '→ $_moneda',
+                style: const TextStyle(color: RDSColor.gold, fontSize: 11, fontWeight: FontWeight.w800)),
+            ]))),
+      ]),
+      Padding(padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Container(height: 1, color: Colors.white.withOpacity(0.08))),
+      Text(t('Equivale a', 'Equals'),
+        style: const TextStyle(color: RDSColor.textMuted, fontSize: 12)),
+      const SizedBox(height: 4),
+      Text(textoResultado,
+        style: const TextStyle(color: RDSColor.green, fontSize: 26, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 10),
+      if (cpu != null) ...[
+        Text('1 $_moneda ≈ \$${_fmt(cpu, dec: 2)} COP',
+          style: TextStyle(color: RDSColor.textMuted.withOpacity(0.8), fontSize: 11)),
+        const SizedBox(height: 6),
+        Text(fuente,
+          style: TextStyle(color: RDSColor.textMuted.withOpacity(0.6), fontSize: 10)),
+      ] else
+        Text(t('No se pudo obtener la tasa. Revisa tu conexión y toca actualizar.',
+            'Could not fetch the rate. Check your connection and tap refresh.'),
+          style: const TextStyle(color: Colors.orange, fontSize: 11)),
+      const SizedBox(height: 8),
+      Row(children: [
+        if (_esOffline)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: Colors.orange.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(6)),
+            child: Text(t('Sin conexión · último valor guardado', 'Offline · last saved value'),
+              style: const TextStyle(color: Colors.orange, fontSize: 9, fontWeight: FontWeight.w700))),
+        const Spacer(),
+        GestureDetector(
+          onTap: () { setState(() => _cargando = true); _cargarTasa(); },
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.refresh_rounded, color: RDSColor.gold, size: 16),
+            const SizedBox(width: 4),
+            Text(t('Actualizar', 'Refresh'),
+              style: const TextStyle(color: RDSColor.gold, fontSize: 11, fontWeight: FontWeight.w700)),
+          ])),
+      ]),
+      const SizedBox(height: 8),
+      Text(t('Valor de referencia. Bancos y casas de cambio aplican su propia tasa.',
+          'Reference value. Banks and exchange offices apply their own rate.'),
+        style: TextStyle(color: RDSColor.textMuted.withOpacity(0.5), fontSize: 9, fontStyle: FontStyle.italic)),
+    ]);
   }
 
   @override
@@ -1090,7 +1478,7 @@ class _MonedaYJergaScreenState extends State<MonedaYJergaScreen> {
         Expanded(child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
           children: [
-            Text(t('Conversor USD → COP','USD → COP Converter'),
+            Text(t('Conversor de moneda','Currency converter'),
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900,
                 color: RDSColor.textMuted, letterSpacing: 1.5)),
             const SizedBox(height: 12),
@@ -1102,48 +1490,7 @@ class _MonedaYJergaScreenState extends State<MonedaYJergaScreen> {
                 ? const Center(child: Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
                     child: CircularProgressIndicator(color: RDSColor.gold, strokeWidth: 2)))
-                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Expanded(child: TextField(
-                        controller: _usdCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        style: const TextStyle(color: RDSColor.textPrimary, fontSize: 22, fontWeight: FontWeight.w700),
-                        decoration: const InputDecoration(
-                          prefixText: 'USD \$ ',
-                          prefixStyle: TextStyle(color: RDSColor.gold, fontSize: 16, fontWeight: FontWeight.w700),
-                          border: InputBorder.none),
-                        onChanged: (_) => _recalcular())),
-                    ]),
-                    Padding(padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Container(height: 1, color: Colors.white.withOpacity(0.08))),
-                    Row(children: [
-                      Text(t('Equivale a','Equals'),
-                        style: const TextStyle(color: RDSColor.textMuted, fontSize: 12)),
-                    ]),
-                    const SizedBox(height: 4),
-                    Text(
-                      _tasaUsdCop != null ? _formatoCop(_copResultado) : '—',
-                      style: const TextStyle(color: RDSColor.green, fontSize: 26, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 10),
-                    if (_tasaUsdCop != null)
-                      Row(children: [
-                        Text('1 USD ≈ ${_formatoCop(_tasaUsdCop!)} COP',
-                          style: TextStyle(color: RDSColor.textMuted.withOpacity(0.7), fontSize: 11)),
-                        const Spacer(),
-                        if (_esOffline)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: Colors.orange.withOpacity(0.15),
-                              borderRadius: BorderRadius.circular(6)),
-                            child: Text(t('Sin conexión · último valor','Offline · last value'),
-                              style: const TextStyle(color: Colors.orange, fontSize: 9, fontWeight: FontWeight.w700))),
-                      ])
-                    else
-                      Text(t('No se pudo obtener la tasa. Revisa tu conexión.',
-                          'Could not fetch the rate. Check your connection.'),
-                        style: const TextStyle(color: Colors.orange, fontSize: 11)),
-                  ])),
+                : _buildConversor()),
 
             const SizedBox(height: 28),
 
@@ -1226,7 +1573,7 @@ class _MonedaYJergaScreenState extends State<MonedaYJergaScreen> {
 
   @override
   void dispose() {
-    _usdCtrl.dispose();
+    _montoCtrl.dispose();
     super.dispose();
   }
 }
@@ -1548,8 +1895,8 @@ class _FeedbackBetaScreenState extends State<FeedbackBetaScreen> {
             const Text('🧪', style: TextStyle(fontSize: 20)),
             const SizedBox(width: 10),
             Expanded(child: Text(
-              t('Versión beta · Tu experiencia mejora Rutero MDE para todos',
-                'Beta · Your experience improves Rutero MDE for everyone'),
+              t('Tu experiencia mejora Rutero MDE para todos',
+                'Your experience improves Rutero MDE for everyone'),
               style: const TextStyle(color: RDSColor.textMuted, fontSize: 12, height: 1.4))),
           ])),
         const SizedBox(height: 28),

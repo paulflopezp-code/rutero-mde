@@ -447,6 +447,7 @@ class _CameraScreenState extends State<CameraScreen>
                 .value,
             'fecha': FieldValue.serverTimestamp(),
           })
+          .then<void>((_) {})
           .catchError(
               (e) => debugPrint('⚠️ validación Firestore: $e'));
     }
@@ -468,6 +469,7 @@ class _CameraScreenState extends State<CameraScreen>
             'localPath': _localFotoPath ?? '',
             'storageUrl': _fotoStorageUrl ?? '',
           })
+          .then<void>((_) {})
           .catchError(
               (e) => debugPrint('⚠️ fotos Firestore: $e'));
     }
@@ -695,9 +697,9 @@ class _CameraScreenState extends State<CameraScreen>
                           ? t('Validando visita...',
                               'Validating visit...')
                           : _fotoTomada != null
-                              ? t('Foto lista — confirmá para validar',
+                              ? t('Foto lista — confirma para validar',
                                   'Photo ready — confirm to validate')
-                              : t('Encuadrá el sitio y tomá la foto',
+                              : t('Encuadra el sitio y toma la foto',
                                   'Frame the spot and take the photo'),
                       style: RDSType.labelSm.copyWith(
                           color: _validando

@@ -79,7 +79,7 @@ const Map<String, HotelPartner> kHotelesPartner = {
       'HUELLAS VIVAS DE EL POBLADO',
       'RUTA GUATAPÉ & LA PIEDRA',
     ],
-    bienvenida: '¡Bienvenido a Medellín! Desde Metropolitan HOUSY tenés todo el Centro al alcance. ValentINA te guía.',
+    bienvenida: '¡Bienvenido a Medellín! Desde Metropolitan HOUSY tienes todo el Centro al alcance. ValentINA te guía.',
     bienvenidaEN: 'Welcome to Medellín! From Metropolitan HOUSY the whole city is within reach. BenjamINT is your guide.',
   ),
 
@@ -97,7 +97,7 @@ const Map<String, HotelPartner> kHotelesPartner = {
       'NOCHE EN EL POBLADO',
       'SABORES DE EL POBLADO',
     ],
-    bienvenida: '¡Bienvenido, huésped de The Charlee! Tenemos rutas especiales en El Poblado para vos.',
+    bienvenida: '¡Bienvenido, huésped de The Charlee! Tenemos rutas especiales en El Poblado para ti.',
     bienvenidaEN: 'Welcome, Charlee Hotel guest! We have special routes in El Poblado for you.',
   ),
 
@@ -115,7 +115,7 @@ const Map<String, HotelPartner> kHotelesPartner = {
       'NOCHE EN LAURELES',
       'ENTRE SABORES RISAS Y MIL COLORES',
     ],
-    bienvenida: '¡Hola! Gracias por venir a Pergamino. Explorá Laureles con Rutero MDE.',
+    bienvenida: '¡Hola! Gracias por venir a Pergamino. Explora Laureles con Rutero MDE.',
     bienvenidaEN: 'Hello! Thanks for visiting Pergamino. Explore Laureles with Rutero MDE.',
   ),
 
@@ -508,7 +508,7 @@ class _HotelesPartnerScreenState extends State<HotelesPartnerScreen> {
                             const SizedBox(height: 4),
                             Text(
                               t(
-                                'Pedile a recepción que se sume a Rutero.',
+                                'Pide a recepción que se sume a Rutero.',
                                 'Ask the front desk to join Rutero.',
                               ),
                               style: TextStyle(
@@ -953,17 +953,6 @@ const Map<String, AliadoComercial> kAliadosReales = {
     comisionPct: 8,
     emoji: '🍽️',
     notas: 'Sitio 1 de Ruta Guatapé',
-    activo: true,
-  ),
-  'museo_pablo_escobar': AliadoComercial(
-    id: 'museo_pablo_escobar',
-    nombre: 'Museo Pablo Escobar',
-    tipo: 'museo_atraccion',
-    ubicacion: 'Piedra del Peñol',
-    beneficio: '15% descuento entrada',
-    comisionPct: 12,
-    emoji: '🏛️',
-    notas: 'Categoría sensible — manejar con respeto',
     activo: true,
   ),
   'mobiplab': AliadoComercial(

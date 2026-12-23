@@ -944,6 +944,8 @@ class _RankingPasaporteScreenState extends State<_RankingPasaporteScreen> {
   List<SushiFighter> _fightersRanking = [];
   bool _cargando = true;
   String? _uidActual;
+  // Posición real del usuario (aunque esté fuera del top 20). null = no disponible.
+  Map<String, dynamic>? _miPos;
 
   @override
   void initState() {
@@ -980,8 +982,15 @@ class _RankingPasaporteScreenState extends State<_RankingPasaporteScreen> {
         if (widget.circuito.tipo == 'musico')
           PasaportesService.obtenerNivelesRock(),
       ]);
+      Map<String, dynamic>? miPos;
+      if (_uidActual != null) {
+        miPos = await PasaportesService
+            .miPosicionRanking(widget.circuito.id, _uidActual!)
+            .timeout(const Duration(seconds: 8), onTimeout: () => null);
+      }
       if (!mounted) return;
       setState(() {
+        _miPos = miPos;
         _ranking = results[0] as List<Map<String, dynamic>>;
         if (widget.circuito.tipo == 'musico' && results.length > 1) {
           _nivelesRock = results[1] as List<NivelPasaporte>;
@@ -1137,6 +1146,25 @@ class _RankingPasaporteScreenState extends State<_RankingPasaporteScreen> {
         if (!_cargando && _uidActual != null)
           Builder(builder: (_) {
             final idx = _ranking.indexWhere((e) => e['uid'] == _uidActual);
+            // Posición real calculada con conteos: sirve aunque esté fuera del top 20
+            final mp = _miPos;
+            if (mp != null) {
+              final int pos = mp['posicion'] as int;
+              final int mios = mp['puntos'] as int;
+              int? ptsTop20;
+              if (pos > 20 && _ranking.length >= 20) {
+                final p20 = (_ranking.last['puntosTotal'] as int?) ?? 0;
+                ptsTop20 = (p20 - mios + 1).clamp(1, 1 << 30);
+              }
+              return SliverToBoxAdapter(child: _RankingMotivacionCard(
+                acento: acento,
+                circuito: c,
+                posicion: pos,
+                ptsActuales: mios,
+                ptsSiguiente: mp['ptsSiguiente'] as int?,
+                total: mp['total'] as int?,
+                ptsParaTop20: ptsTop20));
+            }
             if (idx < 0) {
               // Usuario no está en el ranking — motivar a entrar
               return SliverToBoxAdapter(child: _RankingMotivacionCard(
@@ -1323,6 +1351,8 @@ class _RankingMotivacionCard extends StatelessWidget {
   final int? posicion;      // null = no está en el ranking todavía
   final int ptsActuales;
   final int? ptsSiguiente; // null = ya es el #1
+  final int? total;        // total de exploradores en el ranking (si se conoce)
+  final int? ptsParaTop20; // puntos que faltan para entrar al top 20 (si está fuera)
 
   const _RankingMotivacionCard({
     required this.acento,
@@ -1330,6 +1360,8 @@ class _RankingMotivacionCard extends StatelessWidget {
     required this.posicion,
     required this.ptsActuales,
     required this.ptsSiguiente,
+    this.total,
+    this.ptsParaTop20,
   });
 
   @override
@@ -1359,10 +1391,16 @@ class _RankingMotivacionCard extends StatelessWidget {
     } else {
       // Está en el ranking pero no es el primero
       final diff = ptsSiguiente! - ptsActuales;
-      titulo = t('Tu posición: #$posicion', 'Your position: #$posicion');
+      final String deTotal = total != null && total! >= posicion!
+          ? t(' de $total', ' of $total') : '';
+      titulo = t('Tu posición: #$posicion$deTotal', 'Your position: #$posicion$deTotal');
+      final String top20 = ptsParaTop20 != null
+          ? t(' Te faltan $ptsParaTop20 pts para entrar al top 20.',
+              ' You need $ptsParaTop20 more pts to reach the top 20.')
+          : '';
       subtitulo = t(
-        'Estás a $diff pts del puesto anterior. Visita otro $unidad (+50 pts) o responde una trivia (+30 pts) para subir.',
-        'You\'re $diff pts away from the spot above. Visit another $unidad (+50 pts) or answer trivia (+30 pts) to climb.');
+        'Estás a $diff pts del puesto anterior.$top20 Visita otro $unidad (+50 pts) o responde una trivia (+30 pts) para subir.',
+        'You\'re $diff pts away from the spot above.$top20 Visit another $unidad (+50 pts) or answer trivia (+30 pts) to climb.');
       icono = Icons.trending_up_rounded;
     }
 
@@ -2188,16 +2226,16 @@ class _PasaporteDetalleScreenState extends State<PasaporteDetalleScreen> {
               String? _teaserText;
               if (!visitada && esRock) {
                 if (parada.eventoActivo && parada.eventoNombre.isNotEmpty) {
-                  _teaserText = '⚡ ${parada.eventoNombre}';
+                  _teaserText = '⚡ ${parada.eventoNombreT}';
                 } else if (parada.misionEpica.isNotEmpty) {
-                  final mision = parada.misionEpica.length > 55
-                      ? '${parada.misionEpica.substring(0, 52)}…'
-                      : parada.misionEpica;
+                  final mision = parada.misionEpicaT.length > 55
+                      ? '${parada.misionEpicaT.substring(0, 52)}…'
+                      : parada.misionEpicaT;
                   _teaserText = '🎯 $mision';
-                } else if (parada.beneficioPasaporte.isNotEmpty) {
-                  final beneficio = parada.beneficioPasaporte.length > 55
-                      ? '${parada.beneficioPasaporte.substring(0, 52)}…'
-                      : parada.beneficioPasaporte;
+                } else if (parada.beneficioPasaporteT.isNotEmpty) {
+                  final beneficio = parada.beneficioPasaporteT.length > 55
+                      ? '${parada.beneficioPasaporteT.substring(0, 52)}…'
+                      : parada.beneficioPasaporteT;
                   _teaserText = '🎁 $beneficio';
                 } else if (parada.barrio.isNotEmpty) {
                   _teaserText = '📍 ${parada.barrio}';
@@ -3600,6 +3638,9 @@ class PasaporteParadaScreen extends StatefulWidget {
   State<PasaporteParadaScreen> createState() => _PasaporteParadaScreenState();
 }
 
+/// Días de vigencia de la clave semanal de un bar (Rock). Pasado ese tiempo hay que generar otra.
+const int kClaveDiasValidez = 7;
+
 class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
   bool _checkinHecho = false;
   bool _procesando = false;
@@ -3614,6 +3655,8 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
   // Keyword semanal dinámica — cargada desde Firestore
   // Si Firestore no tiene el doc, se usa keywordHash del seed como fallback
   String? _keywordSemana;
+  // p11: la clave del bar vence a los kClaveDiasValidez días de generada
+  bool _keywordVencida = false;
   // Carrusel de fotos
   final _pageCtrl = PageController();
   int _fotoActual = 0;
@@ -3663,7 +3706,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
     _cargarKeywordSemana();
     if (_checkinHecho) _verificarTrivia();
     _verificarMisionCumplida();
-    if (_checkinHecho && widget.circuito.esSushi) _verificarVotoSushi();
+    if ((_checkinHecho || kModoDemo) && widget.circuito.esSushi) _verificarVotoSushi();
   }
 
   /// Verifica si el usuario ya cumplió la misión épica de esta parada.
@@ -4059,8 +4102,15 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
             .get();
         if (doc.exists) {
           final kw = (doc.data()?['palabraActual'] as String?)?.trim().toUpperCase();
+          final generada = (doc.data()?['palabraActualUpdatedAt'] as Timestamp?)?.toDate();
+          // Sin fecha (claves antiguas) no se puede saber: se considera vigente
+          final vencida = generada != null &&
+              DateTime.now().difference(generada).inDays >= kClaveDiasValidez;
           if (kw != null && kw.isNotEmpty && mounted) {
-            setState(() => _keywordSemana = kw.toLowerCase());
+            setState(() {
+              _keywordVencida = vencida;
+              _keywordSemana = vencida ? null : kw.toLowerCase();
+            });
           }
         }
       } else {
@@ -4417,6 +4467,12 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
     if (keyword.isEmpty) return;
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     if (uid.isEmpty) return;
+    if (_keywordVencida && !kModoDemo) {
+      setState(() => _errorKeyword = t(
+        'El código de este bar venció. Pídele al encargado que genere uno nuevo.',
+        'This bar\'s code has expired. Ask the manager to generate a new one.'));
+      return;
+    }
 
     // ── Validación de keyword ─────────────────────────────────────────────────
     // Mismo sistema que el Sushi: palabraActual en Firestore por parada.
@@ -4451,6 +4507,17 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
   }
 
   void _onCheckinExitoso() {
+    // p10: si la red estaba lenta, avisar que el registro quedó guardado y se sincroniza solo
+    if (PasaportesService.ultimaEscrituraPendienteRed) {
+      PasaportesService.ultimaEscrituraPendienteRed = false;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          duration: const Duration(seconds: 6),
+          content: Text(t(
+            'Conexión lenta: tu visita quedó guardada y se sincronizará sola cuando vuelva la red.',
+            'Slow connection: your visit is saved and will sync automatically when the network is back.'))));
+      }
+    }
     if (widget.parada.trivia != null) {
       setState(() => _triviaDisponible = true);
     }
@@ -4663,8 +4730,8 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
             };
           });
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('⚠️ Ya votaste este restaurante anteriormente.'),
+            SnackBar(
+              content: Text(t('⚠️ Ya votaste este restaurante anteriormente.', '⚠️ You already rated this restaurant.')),
               backgroundColor: Colors.orange,
               duration: Duration(seconds: 3)));
         }
@@ -4914,6 +4981,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                   paradaId: p.id,
                   restauranteNombre: p.nombre,
                   circuitoId: c.id,
+                  venceEnDias: kClaveDiasValidez,
                 ))).then((_) => _cargarKeywordSemana()), // recarga la clave al volver
             ),
           // ── Engrane admin otros circuitos: gestionar evento ───────────────
@@ -4960,7 +5028,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p.emoji, style: const TextStyle(fontSize: 22)),
                 const SizedBox(width: 12),
-                Expanded(child: Text(p.descripcion,
+                Expanded(child: Text(p.descripcionT,
                   style: const TextStyle(color: RDSColor.textMuted,
                     fontSize: 13, height: 1.6))),
               ])),
@@ -5133,9 +5201,9 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                 Padding(
                   padding: const EdgeInsets.all(14),
                   child: Column(
-                    children: p.antesDeSalir.asMap().entries.map((e) => Padding(
+                    children: p.antesDeSalirT.asMap().entries.map((e) => Padding(
                       padding: EdgeInsets.only(
-                        bottom: e.key < p.antesDeSalir.length - 1 ? 10 : 0),
+                        bottom: e.key < p.antesDeSalirT.length - 1 ? 10 : 0),
                       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Container(
                           width: 22, height: 22,
@@ -5177,7 +5245,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                       style: TextStyle(color: acento, fontSize: 13,
                         fontWeight: FontWeight.w800, letterSpacing: 0.3)),
                     const SizedBox(height: 4),
-                    Text(p.misionEpica,
+                    Text(p.misionEpicaT,
                       style: const TextStyle(color: RDSColor.textPrimary,
                         fontSize: 13, height: 1.5)),
                     const SizedBox(height: 12),
@@ -5604,9 +5672,9 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                   ]),
                   const SizedBox(height: 10),
                   Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-                    SushiVotoBadge('🍱', 'Presentación', _votoSushiDimensiones!['presentacion']!),
-                    SushiVotoBadge('🌊', 'Sabor',        _votoSushiDimensiones!['sabor']!),
-                    SushiVotoBadge('✨', 'Originalidad', _votoSushiDimensiones!['originalidad']!),
+                    SushiVotoBadge('🍱', t('Presentación', 'Presentation'), _votoSushiDimensiones!['presentacion']!),
+                    SushiVotoBadge('🌊', t('Sabor', 'Flavor'),        _votoSushiDimensiones!['sabor']!),
+                    SushiVotoBadge('✨', t('Originalidad', 'Originality'), _votoSushiDimensiones!['originalidad']!),
                   ]),
                 ])),
           ],
@@ -5817,7 +5885,7 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                     child: Icon(Icons.local_offer_rounded,
                       size: 11, color: _colorBeneficio(p.beneficioPasaporte))),
                   const SizedBox(width: 5),
-                  Flexible(child: Text(_labelBeneficio(p.beneficioPasaporte),
+                  Flexible(child: Text(_labelBeneficio(p.beneficioPasaporte, en: p.beneficioPasaporteEN),
                     softWrap: true,
                     style: TextStyle(color: _colorBeneficio(p.beneficioPasaporte),
                       fontSize: 12, fontWeight: FontWeight.w700,
@@ -5860,13 +5928,13 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
         const SizedBox(width: 10),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(
-            p.eventoNombre.isNotEmpty ? p.eventoNombre : t('¡Evento especial esta noche!', 'Special event tonight!'),
+            p.eventoNombreT.isNotEmpty ? p.eventoNombreT : t('¡Evento especial esta noche!', 'Special event tonight!'),
             style: TextStyle(
               color: acento, fontSize: 13,
               fontWeight: FontWeight.w800, fontFamily: 'SpaceGrotesk')),
           if (p.descripcionEvento.isNotEmpty) ...[
             const SizedBox(height: 3),
-            Text(p.descripcionEvento,
+            Text(p.descripcionEventoT,
               style: const TextStyle(
                 color: RDSColor.textMuted, fontSize: 12, height: 1.4)),
           ],
@@ -6096,8 +6164,8 @@ class _PasaporteParadaScreenState extends State<PasaporteParadaScreen> {
                 GestureDetector(
                   onTap: () {
                     Clipboard.setData(ClipboardData(text: textoCompartir));
-                    ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
-                      content: Text('Texto copiado 📋'),
+                    ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
+                      content: Text(t('Texto copiado 📋', 'Text copied 📋')),
                       duration: Duration(seconds: 2),
                       behavior: SnackBarBehavior.floating));
                   },
@@ -6171,14 +6239,14 @@ Color _colorBeneficio(String b) {
   }
 }
 
-String _labelBeneficio(String b) {
+String _labelBeneficio(String b, {String en = ''}) {
   switch (b) {
     case 'gratuito':           return t('🎫 Entrada gratuita', '🎫 Free admission');
     case 'ingreso_2x1':        return t('🎟️ 2x1 con pasaporte', '🎟️ 2x1 with passport');
     case 'tarifa_preferencial': return t('💰 Tarifa especial', '💰 Special rate');
     case 'aporte_voluntario':  return t('🤝 Aporte voluntario', '🤝 Voluntary donation');
     case 'mixto':              return t('🎁 Beneficio mixto', '🎁 Mixed benefit');
-    default:                   return b;
+    default:                   return kLang == 'en' && en.isNotEmpty ? en : b;
   }
 }
 

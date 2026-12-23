@@ -756,7 +756,7 @@ class _FeriaAgendaTabState extends State<_FeriaAgendaTab> {
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(textoContadorFeria,
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: RDSColor.textPrimary)),
-                    Text(t('Explorá la programación y planificá tu Feria',
+                    Text(t('Explora la programación y planificá tu Feria',
                           'Explore the program and plan your Feria'),
                       style: const TextStyle(fontSize: 11, color: RDSColor.textMuted)),
                   ])),
@@ -2360,14 +2360,14 @@ class _TriviaMuseoScreenState extends State<_TriviaMuseoScreen> {
             const SizedBox(height: 24),
 
             // Pregunta
-            Text(trivia.pregunta,
+            Text(trivia.preguntaT,
               style: const TextStyle(
                 color: RDSColor.textPrimary, fontSize: 17,
                 fontWeight: FontWeight.w800, height: 1.4)),
             const SizedBox(height: 20),
 
             // Opciones
-            ...List.generate(trivia.opciones.length, (i) {
+            ...List.generate(trivia.opcionesT.length, (i) {
               final esSeleccionada = _opcionSeleccionada == i;
               final esCorrecta = i == trivia.correctaIndex;
 
@@ -2428,7 +2428,7 @@ class _TriviaMuseoScreenState extends State<_TriviaMuseoScreen> {
                             fontWeight: FontWeight.w800)))),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(trivia.opciones[i],
+                      child: Text(trivia.opcionesT[i],
                         style: TextStyle(
                           color: textColor, fontSize: 14,
                           fontWeight: esSeleccionada || (_respondida && esCorrecta)
@@ -2458,7 +2458,7 @@ class _TriviaMuseoScreenState extends State<_TriviaMuseoScreen> {
                           fontWeight: FontWeight.w700)),
                     ]),
                     const SizedBox(height: 8),
-                    Text(trivia.explicacion,
+                    Text(trivia.explicacionT,
                       style: const TextStyle(
                         color: RDSColor.textMuted, fontSize: 13, height: 1.5)),
                   ])),

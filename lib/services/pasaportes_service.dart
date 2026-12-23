@@ -3,7 +3,7 @@
 // Extraído de main.dart (Fase 2b · 4-dic-2026)
 // ════════════════════════════════════════════════════════════════════════════
 
-import 'dart:async' show unawaited;
+import 'dart:async' show unawaited, TimeoutException;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
@@ -40,16 +40,9 @@ class PasaportesService {
             .collection('circuitos_festivales')
             .doc(doc.id)
             .collection('paradas')
+            .orderBy('orden')
             .get();
-        // orderBy('orden') en Firestore EXCLUYE los docs sin ese campo (bares
-        // aprobados sin `orden` desaparecían). Se ordena en Dart: sin orden → al final.
-        final docsOrdenados = paradasSnap.docs.toList()
-          ..sort((a, b) {
-            final oa = (a.data()['orden'] as num?)?.toInt() ?? 9999;
-            final ob = (b.data()['orden'] as num?)?.toInt() ?? 9999;
-            return oa.compareTo(ob);
-          });
-        final paradas = docsOrdenados
+        final paradas = paradasSnap.docs
             .map((p) => ParadaCircuito.fromFirestore(p.id, p.data()))
             .toList();
         circuitos.add(CircuitoFestival.fromFirestore(doc.id, d, paradas));
@@ -88,6 +81,11 @@ class PasaportesService {
       return {for (final d in snap.docs) d.id: true};
     } catch (_) { return {}; }
   }
+
+  /// true si el último registro tardó más de 15 s en confirmarse (red lenta o sin red).
+  /// El dato queda en cola y se sincroniza solo cuando vuelva la conexión.
+  /// La pantalla lo lee para avisar al usuario y lo vuelve a poner en false.
+  static bool ultimaEscrituraPendienteRed = false;
 
   static Future<bool> registrarCheckIn({
     required String uid,
@@ -153,7 +151,15 @@ class PasaportesService {
         'uidsMes.$mesActual':        FieldValue.arrayUnion([uid]),
       }, SetOptions(merge: true));
 
-      await batch.commit();
+      ultimaEscrituraPendienteRed = false;
+      try {
+        await batch.commit().timeout(const Duration(seconds: 15));
+      } on TimeoutException {
+        // No se reintenta: la escritura queda en cola y se sincroniza sola.
+        // Reintentar duplicaría los puntos.
+        ultimaEscrituraPendienteRed = true;
+        debugPrint('⚠️ registrarCheckIn: sin confirmación en 15 s — queda en cola');
+      }
 
       // 📊 Analytics — check-in exitoso
       unawaited(RuteroAnalytics.checkinExitoso(
@@ -276,6 +282,52 @@ class PasaportesService {
     } catch (e) {
       debugPrint('⚠️ rankingCircuito error: $e');
       return [];
+    }
+  }
+
+  /// Posición del usuario en el ranking de un circuito, aunque esté fuera del top 20.
+  /// Usa conteos (count) sobre el mismo índice del ranking: no descarga usuarios.
+  /// Devuelve null si no hay pasaporte, si no hay datos suficientes o si falla
+  /// (la pantalla usa entonces su cálculo anterior con el top 20).
+  /// Claves: posicion, puntos, total, ptsSiguiente (null si es #1).
+  static Future<Map<String, dynamic>?> miPosicionRanking(
+      String circuitoId, String uid) async {
+    try {
+      final db = FirebaseFirestore.instance;
+      final miDoc = await db.collection('usuarios').doc(uid)
+          .collection('pasaportes').doc(circuitoId).get();
+      if (!miDoc.exists) return null;
+      final misPuntos = (miDoc.data()?['puntosTotal'] as num?)?.toInt() ?? 0;
+
+      final base = db.collectionGroup('pasaportes')
+          .where('circuitoId', isEqualTo: circuitoId);
+      final totalSnap = await base.count().get();
+      final total = totalSnap.count ?? 0;
+      if (total == 0) return null;
+      final arribaSnap = await base
+          .where('puntosTotal', isGreaterThan: misPuntos).count().get();
+      final arriba = arribaSnap.count ?? 0;
+
+      int? ptsSiguiente;
+      if (arriba > 0) {
+        final sig = await base
+            .where('puntosTotal', isGreaterThan: misPuntos)
+            .orderBy('puntosTotal')
+            .limit(1)
+            .get();
+        if (sig.docs.isNotEmpty) {
+          ptsSiguiente = (sig.docs.first.data()['puntosTotal'] as num?)?.toInt();
+        }
+      }
+      return {
+        'posicion': arriba + 1,
+        'puntos': misPuntos,
+        'total': total < arriba + 1 ? arriba + 1 : total,
+        'ptsSiguiente': ptsSiguiente,
+      };
+    } catch (e) {
+      debugPrint('ℹ️ miPosicionRanking no disponible: $e');
+      return null;
     }
   }
 

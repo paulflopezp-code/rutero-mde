@@ -289,11 +289,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             Expanded(
                                 child: Divider(
                                     color: Colors.white.withOpacity(0.1))),
-                            const Padding(
-                                padding: EdgeInsets.symmetric(
+                            Padding(
+                                padding: const EdgeInsets.symmetric(
                                     horizontal: 12),
-                                child: Text('o',
-                                    style: TextStyle(
+                                child: Text(t('o', 'or'),
+                                    style: const TextStyle(
                                         color: RDSColor.textMuted,
                                         fontSize: 12))),
                             Expanded(
@@ -534,7 +534,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                           _InputField(
                               ctrl: _nombreCtrl,
-                              hint: 'Nombre completo',
+                              hint: t('Nombre completo', 'Full name'),
                               emoji: '👤'),
                           const SizedBox(height: 12),
                           _InputField(
@@ -546,14 +546,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           const SizedBox(height: 12),
                           _InputField(
                               ctrl: _passCtrl,
-                              hint:
-                                  'Contraseña (mín. 8 caracteres)',
+                              hint: t('Contraseña (mín. 8 caracteres)',
+                                  'Password (min. 8 characters)'),
                               emoji: '🔒',
                               obscure: true),
                           const SizedBox(height: 12),
                           _InputField(
                               ctrl: _pass2Ctrl,
-                              hint: 'Confirmar contraseña',
+                              hint: t('Confirmar contraseña', 'Confirm password'),
                               emoji: '🔒',
                               obscure: true),
                           const SizedBox(height: 8),
@@ -578,8 +578,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                           _GoldButton(
                               label: _cargando
-                                  ? 'Creando cuenta...'
-                                  : 'CREAR MI CUENTA',
+                                  ? t('Creando cuenta...', 'Creating account...')
+                                  : t('CREAR MI CUENTA', 'CREATE MY ACCOUNT'),
                               onTap: _cargando
                                   ? () {}
                                   : _registrar),

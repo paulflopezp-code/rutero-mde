@@ -624,13 +624,13 @@ class _TriviaMuseoScreenState extends State<TriviaMuseoScreen> {
               ])),
             const SizedBox(height: 24),
 
-            Text(trivia.pregunta,
+            Text(trivia.preguntaT,
               style: const TextStyle(
                 color: RDSColor.textPrimary, fontSize: 17,
                 fontWeight: FontWeight.w800, height: 1.4)),
             const SizedBox(height: 20),
 
-            ...List.generate(trivia.opciones.length, (i) {
+            ...List.generate(trivia.opcionesT.length, (i) {
               final esSeleccionada = _opcionSeleccionada == i;
               final esCorrecta = i == trivia.correctaIndex;
 
@@ -691,7 +691,7 @@ class _TriviaMuseoScreenState extends State<TriviaMuseoScreen> {
                             fontWeight: FontWeight.w800)))),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(trivia.opciones[i],
+                      child: Text(trivia.opcionesT[i],
                         style: TextStyle(
                           color: textColor, fontSize: 14,
                           fontWeight: esSeleccionada || (_respondida && esCorrecta)
@@ -720,7 +720,7 @@ class _TriviaMuseoScreenState extends State<TriviaMuseoScreen> {
                           fontWeight: FontWeight.w700)),
                     ]),
                     const SizedBox(height: 8),
-                    Text(trivia.explicacion,
+                    Text(trivia.explicacionT,
                       style: const TextStyle(
                         color: RDSColor.textMuted, fontSize: 13, height: 1.5)),
                   ])),

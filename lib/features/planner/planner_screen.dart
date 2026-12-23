@@ -626,7 +626,7 @@ Respond ONLY with valid JSON (no markdown):
                     Expanded(child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                      Text(t('ValentINA guardó un plan para vos',
+                      Text(t('ValentINA guardó un plan para ti',
                              'BenjamINT saved a plan for you'),
                         style: RDSType.headlineMd.copyWith(
                           color: RDSColor.gold)),
@@ -855,7 +855,7 @@ Respond ONLY with valid JSON (no markdown):
             ])));
       }).toList()),
       const SizedBox(height: RDSSpace.xl),
-      Text(t('¿Qué tipo de alojamiento tenés?', 'What type of accommodation do you have?'), style: RDSType.headlineMd),
+      Text(t('¿Qué tipo de alojamiento tienes?', 'What type of accommodation do you have?'), style: RDSType.headlineMd),
       const SizedBox(height: RDSSpace.md),
       Wrap(spacing: 10, runSpacing: 10, children: alojOpts.map((a) {
         final sel = _alojamiento == a['valor'];
@@ -1123,7 +1123,7 @@ Respond ONLY with valid JSON (no markdown):
             ]))));
       }).toList()),
       const SizedBox(height: RDSSpace.xl),
-      Text(t('¿Tenés algún descuento especial?', 'Do you have any special discount?'), style: RDSType.headlineMd),
+      Text(t('¿Tienes algún descuento especial?', 'Do you have any special discount?'), style: RDSType.headlineMd),
       const SizedBox(height: RDSSpace.xs),
       Text(t('Te buscamos tarifas diferenciales en museos y atracciones',
              'We\'ll find differential rates at museums and attractions'), style: RDSType.bodySm),
@@ -1167,7 +1167,7 @@ Respond ONLY with valid JSON (no markdown):
     return Column(key: const ValueKey(4), crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(t('¿Todo listo?', 'Ready to go?'), style: RDSType.displayMd),
       const SizedBox(height: RDSSpace.xs),
-      Text(t('Revisá tu itinerario antes de generarlo', 'Review your itinerary before generating it'),
+      Text(t('Revisa tu itinerario antes de generarlo', 'Review your itinerary before generating it'),
         style: RDSType.bodySm),
       const SizedBox(height: RDSSpace.xl),
       Container(
@@ -1350,7 +1350,7 @@ class _PlannerLoadingScreenState extends State<_PlannerLoadingScreen>
         if (mounted) {
           Navigator.of(context).pop(null);
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(t('Error generando itinerario. Intentá de nuevo.',
+            content: Text(t('Error generando itinerario. Intenta de nuevo.',
               'Error generating itinerary. Please try again.')),
             backgroundColor: Colors.red));
         }

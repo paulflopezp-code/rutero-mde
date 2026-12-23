@@ -930,6 +930,13 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
                 child: Text('TOP ${top10.length}', style: pxS(6, ArcC.gold))),
             ])),
 
+          // ── Tu posición real (si no estás en el top 10) ────────────────
+          if (miUid != null && !top10.any((j) => j['uid'] == miUid))
+            _MiPosicionJurado(
+              circuitoId: widget.circuito.id,
+              miUid: miUid,
+              xpTop10: top10.last['xp'] as int),
+
           // ── Lista ranking ──────────────────────────────────────────────
           ...List.generate(top10.length, (i) {
             final j = top10[i];
@@ -2047,6 +2054,9 @@ class _SushiFighterDetalleScreenState
   }
 
   // ── Fallback directo a Firestore (usado mientras votarSushi CF no esté desplegada) ──
+  // p10: true si el voto tardó más de 12 s en confirmarse (queda en cola y se sincroniza solo)
+  bool _escrituraLenta = false;
+
   Future<int> _registrarVotoSushiFallback({
     required int presentacion,
     required int sabor,
@@ -2152,6 +2162,7 @@ class _SushiFighterDetalleScreenState
       const Duration(seconds: 12),
       onTimeout: () {
         debugPrint('⚠️ Sushi batch.commit() timeout — voto posiblemente guardado de todas formas');
+        _escrituraLenta = true;
         // No lanzamos excepción: el voto puede haberse escrito aunque el ack llegue tarde
       },
     );    return bonusCompletar;
@@ -2243,6 +2254,14 @@ class _SushiFighterDetalleScreenState
           debugPrint('⚠️ Storage sushi (background, no crítico): $e');
         }
       }());
+      if (_escrituraLenta && mounted) {
+        _escrituraLenta = false;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          duration: const Duration(seconds: 6),
+          content: Text(t(
+            'Conexión lenta: tu voto quedó guardado y se sincronizará solo cuando vuelva la red.',
+            'Slow connection: your vote is saved and will sync automatically when the network is back.'))));
+      }
       final xpGanado = bonusCompletar + 250 + (_fotoPlato != null ? 100 : 0) + (_fotoPlato != null && _compartido ? 50 : 0);
 
       // ── 3. Registrar foto en colección fotos (storageUrl se actualizará en background) ─
@@ -2259,7 +2278,7 @@ class _SushiFighterDetalleScreenState
             'fecha':      FieldValue.serverTimestamp(),
             'localPath':  _fotoPlato!.path,
             'storageUrl': '',  // Storage sube en background y actualiza este campo
-          }).catchError((e) => debugPrint('⚠️ fotos sushi Firestore: $e'));
+          }).then<void>((_) {}).catchError((e) => debugPrint('⚠️ fotos sushi Firestore: $e'));
       }
 
       // ── 4. Éxito ─────────────────────────────────────────────────────────
@@ -3522,10 +3541,13 @@ class SushiAdminParadaScreen extends StatefulWidget {
   final String paradaId;
   final String restauranteNombre;
   final String circuitoId;
+  /// Si no es null, la clave vence a esos días de generada (Rock). Sushi no la usa.
+  final int? venceEnDias;
   const SushiAdminParadaScreen({
     required this.paradaId,
     required this.restauranteNombre,
     required this.circuitoId,
+    this.venceEnDias,
   });
   @override
   State<SushiAdminParadaScreen> createState() => _SushiAdminParadaScreenState();
@@ -3534,6 +3556,7 @@ class SushiAdminParadaScreen extends StatefulWidget {
 class _SushiAdminParadaScreenState extends State<SushiAdminParadaScreen> {
   String? _palabraActual;
   String? _updatedAt;
+  DateTime? _updatedDt;
   bool    _cargando    = false;
   bool    _generando   = false;
   String? _errorMsg;
@@ -3561,6 +3584,7 @@ class _SushiAdminParadaScreenState extends State<SushiAdminParadaScreen> {
       setState(() {
         _cargando     = false;
         _palabraActual = (data['palabraActual'] as String?) ?? null;
+        _updatedDt     = ts?.toDate();
         _updatedAt     = ts != null
             ? _formatTs(ts.toDate())
             : null;
@@ -3591,6 +3615,7 @@ class _SushiAdminParadaScreenState extends State<SushiAdminParadaScreen> {
       setState(() {
         _generando     = false;
         _palabraActual = palabra;
+        _updatedDt     = (DateTime.tryParse(updatedAt) ?? DateTime.now()).toLocal();
         _updatedAt     = updatedAt.isNotEmpty
             ? _formatTs(DateTime.tryParse(updatedAt) ?? DateTime.now())
             : _formatTs(DateTime.now());
@@ -3673,6 +3698,21 @@ class _SushiAdminParadaScreenState extends State<SushiAdminParadaScreen> {
                   const SizedBox(height: 10),
                   Text('Generada: $_updatedAt',
                     style: const TextStyle(color: Colors.white38, fontSize: 12)),
+                  if (widget.venceEnDias != null && _updatedDt != null) ...[
+                    const SizedBox(height: 4),
+                    Builder(builder: (_) {
+                      final vence = _updatedDt!.add(Duration(days: widget.venceEnDias!));
+                      final vencida = DateTime.now().isAfter(vence);
+                      return Text(
+                        vencida
+                          ? 'VENCIDA · genera una nueva para que los visitantes puedan validar'
+                          : 'Vence: ${_formatTs(vence)}',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: vencida ? const Color(0xFFE74C3C) : Colors.white54,
+                          fontSize: 12, fontWeight: FontWeight.w700));
+                    }),
+                  ],
                 ],
               ])
             else
@@ -3756,4 +3796,114 @@ Future<void> _abrirRedSocial(Uri url) async {
   try {
     await launchUrl(url, mode: LaunchMode.externalApplication);
   } catch (_) {}
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  Tu posición en el Jurado Popular — aunque estés fuera del top 10
+//  Usa conteos sobre ranking_jurado (campo xp): no descarga a los demás usuarios.
+// ═══════════════════════════════════════════════════════════════════════════
+class _MiPosicionJurado extends StatefulWidget {
+  final String circuitoId;
+  final String miUid;
+  final int xpTop10; // XP del último puesto visible, para calcular lo que falta
+  const _MiPosicionJurado({
+    required this.circuitoId, required this.miUid, required this.xpTop10});
+  @override
+  State<_MiPosicionJurado> createState() => _MiPosicionJuradoState();
+}
+
+class _MiPosicionJuradoState extends State<_MiPosicionJurado> {
+  late Future<Map<String, dynamic>?> _fut;
+
+  @override
+  void initState() { super.initState(); _fut = _calcular(); }
+
+  @override
+  void didUpdateWidget(covariant _MiPosicionJurado old) {
+    super.didUpdateWidget(old);
+    if (old.xpTop10 != widget.xpTop10 || old.miUid != widget.miUid) {
+      _fut = _calcular();
+    }
+  }
+
+  Future<Map<String, dynamic>?> _calcular() async {
+    try {
+      final col = FirebaseFirestore.instance
+          .collection('circuitos_festivales').doc(widget.circuitoId)
+          .collection('ranking_jurado');
+      final mi = await col.doc(widget.miUid).get()
+          .timeout(const Duration(seconds: 8));
+      if (!mi.exists) return {'sinVotos': true};
+      final xp = (mi.data()?['xp'] as num?)?.toInt() ?? 0;
+      final arriba = (await col.where('xp', isGreaterThan: xp).count().get()
+          .timeout(const Duration(seconds: 8))).count ?? 0;
+      final total = (await col.count().get()
+          .timeout(const Duration(seconds: 8))).count ?? 0;
+      int? xpSiguiente;
+      if (arriba > 0) {
+        final sig = await col.where('xp', isGreaterThan: xp)
+            .orderBy('xp').limit(1).get()
+            .timeout(const Duration(seconds: 8));
+        if (sig.docs.isNotEmpty) {
+          xpSiguiente = (sig.docs.first.data()['xp'] as num?)?.toInt();
+        }
+      }
+      return {
+        'posicion': arriba + 1,
+        'xp': xp,
+        'total': total < arriba + 1 ? arriba + 1 : total,
+        'xpSiguiente': xpSiguiente,
+      };
+    } catch (e) {
+      debugPrint('ℹ️ _MiPosicionJurado: $e');
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _fut,
+      builder: (ctx, snap) {
+        final d = snap.data;
+        if (d == null) return const SizedBox.shrink();
+        String titulo;
+        String detalle;
+        if (d['sinVotos'] == true) {
+          titulo = t('AÚN NO ESTÁS EN EL JURADO', 'YOU\'RE NOT IN THE JURY YET');
+          detalle = t('Vota tu primer plato (+250 XP) y entra al ranking.',
+                      'Vote on your first dish (+250 XP) and join the ranking.');
+        } else {
+          final int pos = d['posicion'] as int;
+          final int xp = d['xp'] as int;
+          final int total = d['total'] as int;
+          final int? sig = d['xpSiguiente'] as int?;
+          final int aTop10 = (widget.xpTop10 - xp + 1).clamp(1, 1 << 30);
+          titulo = t('TU POSICIÓN: #$pos DE $total', 'YOUR POSITION: #$pos OF $total');
+          final partes = <String>[
+            t('$xp XP', '$xp XP'),
+            if (sig != null)
+              t('a ${sig - xp} XP del puesto anterior', '${sig - xp} XP from the spot above'),
+            t('te faltan $aTop10 XP para el top 10', '$aTop10 XP to reach the top 10'),
+          ];
+          detalle = partes.join(' · ');
+        }
+        return Container(
+          margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: ArcC.gold.withOpacity(0.07),
+            border: Border.all(color: ArcC.gold.withOpacity(0.6), width: 1.5)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(titulo, style: pxS(7, ArcC.gold)),
+            const SizedBox(height: 6),
+            Text(detalle, style: pxS(5.5, ArcC.fg3)),
+            const SizedBox(height: 4),
+            Text(t('Vota más platos y comparte fotos para subir.',
+                   'Vote on more dishes and share photos to climb.'),
+              style: pxS(5.5, ArcC.fg3)),
+          ]));
+      });
+  }
 }

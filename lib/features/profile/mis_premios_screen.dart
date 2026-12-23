@@ -115,7 +115,7 @@ class MisPremiosScreen extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color: canjeado ? RDSColor.textMuted.withOpacity(0.1) : RDSColor.green.withOpacity(0.15),
                                 borderRadius: BorderRadius.circular(RDSRadius.xl)),
-                              child: Text(canjeado ? 'Canjeado' : 'Disponible',
+                              child: Text(canjeado ? t('Canjeado', 'Redeemed') : t('Disponible', 'Available'),
                                 style: TextStyle(color: canjeado ? RDSColor.textMuted : RDSColor.green,
                                   fontSize: 10, fontWeight: FontWeight.w700))),
                           ]),

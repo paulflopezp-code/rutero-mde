@@ -25,85 +25,47 @@ import 'firebase_options.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:qr_flutter/qr_flutter.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:image_picker/image_picker.dart';
-import 'dart:io';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
-import 'package:http/http.dart' as http;
 import 'dart:async';
-import 'dart:math' as math;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_firestore/cloud_firestore.dart' as cf;
-import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_analytics/firebase_analytics.dart';
-import 'package:google_sign_in/google_sign_in.dart';
-import 'package:sign_in_with_apple/sign_in_with_apple.dart';
-import 'dart:ui' as ui;
-import 'package:path_provider/path_provider.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:gal/gal.dart';
-import 'package:audioplayers/audioplayers.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:app_links/app_links.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'design_system_rutero.dart';
 import 'core/constants.dart';
-import 'models/aliado_comercial.dart';
 import 'models/circuito.dart';
-import 'models/nivel_pasaporte.dart';
-import 'services/pasaportes_service.dart';
 import 'services/auth_service.dart';
 import 'services/rutas_service.dart';
 import 'features/hotels/hotels_screen.dart';
-import 'features/shared/public_screens.dart';
 import 'core/deep_link_manager.dart';
-import 'features/sushi/sushi_arcade_screen.dart';
-import 'core/navigation.dart';
 // core/dialogs.dart — showRDSDialog/showRDSSheet/RDSDialog/RDSDialogAction
 // main.dart conserva sus versiones privadas _RDSDialog/_RDSDialogAction/showRDSDialog/showRDSSheet
 // circuitos_screen.dart importa directamente desde core/dialogs.dart
 import 'features/circuitos/circuitos_screen.dart';
-import 'core/shared_widgets.dart';
-import 'features/home/home_screen.dart' show HomeScreen, HomeBody, HotelBanner, HotelCodigoField, HomeAvatarNivel, HomeStatsRow, HomeSectionHeader, HomeRouteCard;
 import 'features/home/colaboradores_screen.dart'
     show Colaborador, kColaboradores, ColaboradoresScreen, FeedbackBetaScreen,
          CapturasDeCampoScreen, EmergenciaScreen, MonedaYJergaScreen,
          SOSConfigScreen, ContactoEmergencia, CategoriaEmergencia,
          kDirectorioEmergencias, RDSButtonPrimary, GoldButton;
-import 'models/sitio_mapa.dart' show SitioMapa, kSitiosMapa;
 import 'features/rutas/route_detail_screen.dart';
 // ── Fase 8 (5-dic-2026) ──────────────────────────────────────────────────────
 import 'features/auth/auth_screens.dart'
     show LoginScreen, RegisterScreen, mostrarBottomSheetConversion, WelcomeStatChip;
-import 'features/home/gamification_cards.dart'
-    show CuriosidadCard, RetoCard, TriviaCard, TipSensorialCard, MisionEpicaCard;
-import 'features/rutas/camera_screen.dart' show CameraScreen, RewardScreen;
 // ── Fase 9 (5-dic-2026) ──────────────────────────────────────────────────────
-import 'features/planner/planner_screen.dart' show PlannerScreen;
 // ── Fase 10 (5-dic-2026) ──────────────────────────────────────────────────────
 // main_shell.dart: pendiente extracción Fase 12b (MapScreen extraída en Fase 12)
 // ignore: unused_import
 import 'features/welcome/welcome_screen.dart' show WelcomeScreen; // extraída — flujo activo usa LoginScreen directamente
 // ── Fase 11 (5-dic-2026) ──────────────────────────────────────────────────────
-import 'features/profile/profile_screen.dart' show ProfileScreen, AchievementsScreen;
 // ── Fase 12 (5-dic-2026) ──────────────────────────────────────────────────────
-import 'features/map/map_screen.dart' show MapScreen, MisFotosScreen, BottomNav;
 // ── Fase 12b (5-dic-2026) ──────────────────────────────────────────────────
 import 'features/shell/main_shell.dart' show MainShell;
 // ── Fase 13 (5-dic-2026) ──────────────────────────────────────────────────
-import 'features/feria/feria_screen.dart' show FeriaScreen;
 // ── Corrección imports post-build (5-dic-2026) ────────────────────────────
-import 'features/profile/mis_premios_screen.dart' show MisPremiosScreen;
 // ── Fase 14 (6-dic-2026) ──────────────────────────────────────────────────
 // LangSelectScreen extraída para que main_shell.dart pueda importarla.
 // También exporta checkOnboardingVisto y marcarOnboardingVisto.
@@ -1106,7 +1068,7 @@ class CompraScreen extends StatefulWidget {
 }
 
 class _CompraScreenState extends State<CompraScreen> {
-  String _metodoPago = 'nequi';
+  String _metodoPago = 'tarjeta';
   bool _procesando = false;
 
   // ── Genera firma de integridad para Wompi ──
@@ -1406,9 +1368,9 @@ class _CompraScreenState extends State<CompraScreen> {
                   Row(children: [
                     if (sitios > 0) _InfoPill(icon: '📍', text: '$sitios ${t("sitios","spots")}'),
                     if (sitios > 0 && tiempo.isNotEmpty) const SizedBox(width: 6),
-                    if (tiempo.isNotEmpty) _InfoPill(icon: '⏱', text: tiempo?.toString() ?? ''),
+                    if (tiempo.isNotEmpty) _InfoPill(icon: '⏱', text: tiempo),
                     const SizedBox(width: 6),
-                    _InfoPill(icon: '💪', text: tDificultad(dificultad?.toString() ?? '')),
+                    _InfoPill(icon: '💪', text: tDificultad(dificultad)),
                   ]),
                 ],
                 if (premio.isNotEmpty) ...[
@@ -1441,10 +1403,10 @@ class _CompraScreenState extends State<CompraScreen> {
               style: TextStyle(color: RDSColor.textMuted, fontSize: 11, letterSpacing: 2)),
             const SizedBox(height: 10),
             ...[
+              {'id': 'tarjeta', 'emoji': '💳', 'nombre': t('Tarjeta débito/crédito', 'Debit/credit card'), 'sub': t('Visa, Mastercard, Amex · Tarjetas internacionales', 'Visa, Mastercard, Amex · International cards accepted')},
               {'id': 'nequi', 'emoji': '📱', 'nombre': 'Nequi', 'sub': t('Pago inmediato desde tu app', 'Instant payment from your app')},
               {'id': 'daviplata', 'emoji': '💜', 'nombre': 'Daviplata', 'sub': t('Rápido y seguro', 'Fast and secure')},
               {'id': 'pse', 'emoji': '🏦', 'nombre': 'PSE', 'sub': t('Débito bancario en línea', 'Online bank debit')},
-              {'id': 'tarjeta', 'emoji': '💳', 'nombre': t('Tarjeta débito/crédito', 'Debit/credit card'), 'sub': 'Visa, Mastercard, Amex'},
             ].map((m) => GestureDetector(
               onTap: () => setState(() => _metodoPago = m['id']!),
               child: Container(
@@ -1796,7 +1758,7 @@ class _Pagina2 extends StatelessWidget {
           Text(t('Así de simple.', 'This simple.'),
               style: RDSType3.displayXl.copyWith(color: Colors.white, fontSize: 28)),
           const SizedBox(height: 8),
-          Text(t('Explora Medellín y conseguí recompensas reales.',
+          Text(t('Explora Medellín y consigue recompensas reales.',
                  'Explore Medellín and get real rewards.'),
             style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 15)),
           const SizedBox(height: 48),
@@ -1951,7 +1913,7 @@ class _Pagina4 extends StatelessWidget {
               fontWeight: FontWeight.w900, fontFamily: 'SpaceGrotesk',
               height: 1.05, letterSpacing: -0.5)),
           const SizedBox(height: 12),
-          Text(t('Gratis · Sin spam · Cancelá cuando quieras.',
+          Text(t('Gratis · Sin spam · Cancela cuando quieras.',
                  'Free · No spam · Cancel anytime.'),
             style: TextStyle(color: Colors.white.withOpacity(0.55), fontSize: 14)),
           const SizedBox(height: 40),
@@ -1978,7 +1940,7 @@ class _Pagina4 extends StatelessWidget {
           Center(
             child: GestureDetector(
               onTap: onRegistro,
-              child: Text(t('¿Ya tenés cuenta? Iniciá sesión',
+              child: Text(t('¿Ya tienes cuenta? Inicia sesión',
                            'Already have an account? Sign in'),
                 style: TextStyle(
                   color: RDSColor.gold, fontSize: 13,

@@ -24,7 +24,8 @@ import '../../services/rutas_service.dart' show RutasService, kRutasData, kComoL
 import '../../services/auth_service.dart' show AuthService;
 import '../circuitos/circuitos_screen.dart' show PasaportesSection, PasaporteDetalleScreen;
 import 'colaboradores_screen.dart'
-    show ColaboradoresScreen, FeedbackBetaScreen, Colaborador, kColaboradores;
+    show ColaboradoresScreen, FeedbackBetaScreen, Colaborador, kColaboradores,
+         MonedaYJergaScreen;
 import '../../core/shared_widgets.dart' show SectionHeader;
 import '../rutas/route_detail_screen.dart' show RouteDetailScreen;
 import '../hotels/hotels_screen.dart' show HotelPartner, HotelPartnerService, HotelBienvenidaScreen;
@@ -99,6 +100,34 @@ class HomeScreen extends StatelessWidget {
 
 /// Banner panorámico para pantallas Explorar y Mapa
 /// Muestra imagen de la ciudad con fade hacia abajo
+class _HerramientaViaje extends StatelessWidget {
+  final String emoji, titulo, subtitulo;
+  final Color color;
+  final VoidCallback onTap;
+  const _HerramientaViaje({required this.emoji, required this.titulo,
+    required this.subtitulo, required this.color, required this.onTap});
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: RDSColor.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withOpacity(0.3))),
+      child: Row(children: [
+        Text(emoji, style: const TextStyle(fontSize: 22)),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(titulo, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 2),
+          Text(subtitulo, maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: RDSColor.textMuted.withOpacity(0.8), fontSize: 10, height: 1.2)),
+        ])),
+      ])));
+}
+
 class _BannerPanoramico extends StatelessWidget {
   final String imagePath;
   final double altura;
@@ -746,8 +775,17 @@ class _HomeBodyState extends State<HomeBody> {
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             // ── ValentINA vive en el Mapa — sin banner aquí ──────────────
-            // ── Banner hotel activo ───────────────────────────────────────
-            const HotelBanner(),
+            // Banner de hotel activo: solo en el Perfil (aquí quitaba continuidad a las rutas)
+            // ── Herramientas del viaje — lo que el turista busca sin pensar ──
+            Row(children: [
+              Expanded(child: _HerramientaViaje(
+                emoji: '💱',
+                titulo: t('Cambio de moneda', 'Currency exchange'),
+                subtitulo: t('TRM de hoy y jerga paisa', "Today's rate & paisa slang"),
+                color: RDSColor.gold,
+                onTap: () => RuteroNav.push(context, const MonedaYJergaScreen()))),
+            ]),
+            const SizedBox(height: 16),
             // ─────────────────────────────────────────────────────────
             // ── Header sección rutas — limpio y editorial ────────────────
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -837,7 +875,7 @@ class _HomeBodyState extends State<HomeBody> {
                   child: Column(children: [
                     const Text('🔍', style: TextStyle(fontSize: 48)),
                     const SizedBox(height: 12),
-                    Text('Sin resultados para "$_busqueda"',
+                    Text(t('Sin resultados para "$_busqueda"', 'No results for "$_busqueda"'),
                       style: const TextStyle(color: RDSColor.textPrimary, fontSize: 15, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
                     Text(tProbarOtroNombre,
@@ -1161,7 +1199,7 @@ class _HomeBodyState extends State<HomeBody> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: RDSColor.orchid.withOpacity(0.25))),
                   child: Row(children: [
-                    const Text('🧪', style: TextStyle(fontSize: 14)),
+                    const Text('💬', style: TextStyle(fontSize: 14)),
                     const SizedBox(width: 10),
                     Expanded(child: Text(
                       t('¿Qué te parece Rutero MDE? Cuéntanos', 'How do you like Rutero MDE? Tell us'),
@@ -1200,7 +1238,7 @@ class _HomeNuevoUsuarioBanner extends StatelessWidget {
         emoji: '🗺️',
         titulo: t('Tu ciudad, en tus manos', 'Your city, in your hands'),
         subtitulo: t(
-          'Creá tu cuenta gratis y empezá a explorar Medellín con rutas curadas, sellos y puntos.',
+          'Crea tu cuenta gratis y empieza a explorar Medellín con rutas curadas, sellos y puntos.',
           'Create your free account and start exploring Medellín with curated routes, stamps and points.'),
         ctaLabel: t('CREAR CUENTA', 'CREATE ACCOUNT'),
         ctaColor: RDSColor.gold,
@@ -1233,7 +1271,7 @@ class _HomeNuevoUsuarioBanner extends StatelessWidget {
           emoji: '🌿',
           titulo: saludo,
           subtitulo: t(
-            'Medellín te espera. Elegí una ruta, visitá los sitios y ganá puntos e insignias en el camino.',
+            'Medellín te espera. Elige una ruta, visita los sitios y gana puntos e insignias en el camino.',
             'Medellín is waiting. Pick a route, visit the spots and earn points and badges along the way.'),
           ctaLabel: t('EMPEZAR A EXPLORAR', 'START EXPLORING'),
           ctaColor: RDSColor.green,
@@ -1540,9 +1578,6 @@ class HomeStatsRow extends StatelessWidget {
         _StatChip(icon: RDSIcons.metricPoints,
           label: '0 pts', color: RDSColor.green),
         const SizedBox(width: RDSSpace.sm),
-        if (kModoLanzamiento)
-          _StatChip(icon: Icons.science_rounded,
-            label: t('BETA','BETA'), color: RDSColor.orchid),
       ]);
     }
     final todasRutas = RutasService().rutas;

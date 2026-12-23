@@ -16,6 +16,15 @@ class TriviaParada {
   final int correctaIndex;
   final String explicacion;
   final int puntosBonus;
+  final String preguntaEN;
+  final List<String> opcionesEN;
+  final String explicacionEN;
+
+  String get preguntaT => kLang == 'en' && preguntaEN.isNotEmpty ? preguntaEN : pregunta;
+  String get explicacionT => kLang == 'en' && explicacionEN.isNotEmpty ? explicacionEN : explicacion;
+  // Solo se usan las opciones EN si tienen la misma cantidad (el índice correcto no cambia)
+  List<String> get opcionesT =>
+      kLang == 'en' && opcionesEN.length == opciones.length ? opcionesEN : opciones;
 
   const TriviaParada({
     required this.pregunta,
@@ -23,6 +32,9 @@ class TriviaParada {
     required this.correctaIndex,
     required this.explicacion,
     this.puntosBonus = 30,
+    this.preguntaEN = '',
+    this.opcionesEN = const [],
+    this.explicacionEN = '',
   });
 
   factory TriviaParada.fromMap(Map<String, dynamic> d) {
@@ -32,6 +44,9 @@ class TriviaParada {
       correctaIndex: (d['correctaIndex'] as num?)?.toInt() ?? 0,
       explicacion: d['explicacion']?.toString() ?? '',
       puntosBonus: (d['puntosBonus'] as num?)?.toInt() ?? 30,
+      preguntaEN: d['preguntaEN']?.toString() ?? '',
+      opcionesEN: List<String>.from(d['opcionesEN'] ?? []),
+      explicacionEN: d['explicacionEN']?.toString() ?? '',
     );
   }
 }
@@ -90,6 +105,28 @@ class ParadaCircuito {
   final String codigoFallback;
   /// UIDs de los encargados del bar: pueden generar la clave desde el engrane ⚙
   final List<String> adminUids;
+  // Textos en inglés (campos *EN en Firestore). Vacíos → se usa el español.
+  final String descripcionEN;
+  final String beneficioPasaporteEN;
+  final String misionEpicaEN;
+  final String eventoNombreEN;
+  final String descripcionEventoEN;
+  final List<String> antesDeSalirEN;
+
+  String get descripcionT =>
+      kLang == 'en' && descripcionEN.isNotEmpty ? descripcionEN : descripcion;
+  String get beneficioPasaporteT =>
+      kLang == 'en' && beneficioPasaporteEN.isNotEmpty
+          ? beneficioPasaporteEN : beneficioPasaporte;
+  String get misionEpicaT =>
+      kLang == 'en' && misionEpicaEN.isNotEmpty ? misionEpicaEN : misionEpica;
+  String get eventoNombreT =>
+      kLang == 'en' && eventoNombreEN.isNotEmpty ? eventoNombreEN : eventoNombre;
+  String get descripcionEventoT =>
+      kLang == 'en' && descripcionEventoEN.isNotEmpty
+          ? descripcionEventoEN : descripcionEvento;
+  List<String> get antesDeSalirT =>
+      kLang == 'en' && antesDeSalirEN.isNotEmpty ? antesDeSalirEN : antesDeSalir;
 
   const ParadaCircuito({
     required this.id,
@@ -133,6 +170,12 @@ class ParadaCircuito {
     this.eventoHora = '',
     this.codigoFallback = '',
     this.adminUids = const [],
+    this.descripcionEN = '',
+    this.beneficioPasaporteEN = '',
+    this.misionEpicaEN = '',
+    this.eventoNombreEN = '',
+    this.descripcionEventoEN = '',
+    this.antesDeSalirEN = const [],
   });
 
   factory ParadaCircuito.fromFirestore(String docId, Map<String, dynamic> d) {
@@ -202,6 +245,14 @@ class ParadaCircuito {
       codigoFallback: d['codigoFallback']?.toString() ?? '',
       adminUids: (d['adminUids'] is List)
           ? (d['adminUids'] as List).map((e) => e.toString()).toList()
+          : const [],
+      descripcionEN: d['descripcionEN']?.toString() ?? '',
+      beneficioPasaporteEN: d['beneficioPasaporteEN']?.toString() ?? '',
+      misionEpicaEN: d['misionEpicaEN']?.toString() ?? '',
+      eventoNombreEN: d['eventoNombreEN']?.toString() ?? '',
+      descripcionEventoEN: d['descripcionEventoEN']?.toString() ?? '',
+      antesDeSalirEN: (d['antesDeSalirEN'] is List)
+          ? (d['antesDeSalirEN'] as List).map((e) => e.toString()).toList()
           : const [],
     );
   }

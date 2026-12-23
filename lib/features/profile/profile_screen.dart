@@ -22,12 +22,27 @@ import '../../features/home/colaboradores_screen.dart' show FeedbackBetaScreen, 
 import '../../features/home/home_screen.dart' show HotelCodigoField, HotelBanner, LeafPatternPainter;
 import '../../features/hotels/hotels_screen.dart' show HotelesPartnerScreen;
 import '../../features/map/map_screen.dart'
-    show MisFotosScreen, ProfileStat, BadgeChip, SwitchTile, ProfileMenuItem, LogroStat;
+    show ProfileStat, BadgeChip, SwitchTile, ProfileMenuItem, LogroStat;
 import '../../features/rutas/route_detail_screen.dart' show RouteDetailScreen;
-import '../../features/shared/public_screens.dart' show PerfilPublicoScreen;
 import '../../services/auth_service.dart';
 import '../../services/rutas_service.dart';
 import 'mis_premios_screen.dart' show MisPremiosScreen;
+
+/// URL de la foto de perfil: la del usuario o la del proveedor (Google).
+/// Apple no entrega foto, así que ahí se muestra el emoji de nivel.
+String? _fotoPerfilUrl(dynamic user) {
+  if (user == null) return null;
+  String? url = user.photoURL as String?;
+  if (url == null || url.isEmpty) {
+    for (final info in (user.providerData as List)) {
+      final u = info.photoURL as String?;
+      if (u != null && u.isNotEmpty) { url = u; break; }
+    }
+  }
+  if (url == null || url.isEmpty) return null;
+  // Google entrega 96 px por defecto; pedimos una versión más nítida.
+  return url.replaceFirst(RegExp(r'=s\d+-c$'), '=s400-c');
+}
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -81,8 +96,8 @@ class ProfileScreen extends StatelessWidget {
                     shape: BoxShape.circle,
                     border: Border.all(color: RDSColor.gold.withOpacity(0.5), width: 2),
                     boxShadow: [BoxShadow(color: RDSColor.gold.withOpacity(0.2), blurRadius: 12)]),
-                  child: ClipOval(child: user?.photoURL != null
-                    ? Image.network(user!.photoURL!, fit: BoxFit.cover,
+                  child: ClipOval(child: _fotoPerfilUrl(user) != null
+                    ? Image.network(_fotoPerfilUrl(user)!, fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => const Center(
                           child: Text('👤', style: TextStyle(fontSize: 32))))
                     : const Center(child: Text('👤', style: TextStyle(fontSize: 32))))),
@@ -412,12 +427,15 @@ class ProfileScreen extends StatelessWidget {
             Text(t('Ayuda y soporte','Help & support'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: RDSColor.textPrimary)),
             const SizedBox(height: 20),
             ...[
-              {'q': t('¿Cómo funciona Rutero MDE?','How does Rutero MDE work?'), 'a': t('Explora una ruta gratis, visita los sitios en orden, toma una foto en cada lugar para validar tu visita y colecciona insignias al completarla.','Explore a route for free, visit the stops in order, take a photo at each spot to validate your visit and collect badges when you complete it.')},
-              {'q': t('¿El GPS siempre tiene que estar activo?','Does GPS need to be on?'), 'a': t('Sí, el GPS verifica que estés físicamente en el lugar (radio de 50 metros) antes de permitirte validar la foto.','Yes, GPS verifies you are physically at the location (50-meter radius) before letting you validate your photo.')},
-              {'q': t('¿Puedo pausar una ruta y continuarla después?','Can I pause a route and continue later?'), 'a': t('Sí, tu progreso se guarda automáticamente. Puedes retomar la ruta cuando quieras, no hay límite de tiempo.','Yes, your progress is saved automatically. You can resume the route whenever you want — no time limit.')},
-              {'q': t('¿Cómo colecciono insignias?','How do I collect badges?'), 'a': t('Completa todos los sitios de una ruta para desbloquear su insignia. Cada ruta tiene una insignia única que queda en tu perfil para siempre.','Complete all stops on a route to unlock its badge. Each route has a unique badge that stays in your profile forever.')},
-              {'q': t('¿Qué es la versión beta?','What is the beta version?'), 'a': t('Estás usando la versión de prueba gratuita de Rutero MDE. Todas las rutas son gratis durante este período. Tu experiencia nos ayuda a mejorar la app.','You are using the free trial version of Rutero MDE. All routes are free during this period. Your experience helps us improve the app.')},
-              {'q': t('¿Cómo doy mi opinión?','How do I share feedback?'), 'a': t('Ve a tu Perfil → "Dar mi opinión · Beta". Tus comentarios van directamente al equipo de Rutero MDE.','Go to your Profile → "Share feedback · Beta". Your comments go directly to the Rutero MDE team.')},
+              {'q': t('¿Cómo funciona Rutero MDE?','How does Rutero MDE work?'), 'a': t('Elige una ruta, visita los sitios y valida cada visita estando en el lugar. Sumas puntos, subes de nivel y coleccionas insignias al completar rutas.','Pick a route, visit the stops and validate each visit while you are at the place. You earn points, level up and collect badges when you complete routes.')},
+              {'q': t('¿El GPS siempre tiene que estar activo?','Does GPS need to be on?'), 'a': t('Sí. El GPS confirma que estás cerca del lugar antes de dejarte validar la visita. Si estás lejos, la app te lo indica.','Yes. GPS confirms you are near the place before letting you validate your visit. If you are too far, the app tells you.')},
+              {'q': t('¿Puedo pausar una ruta y continuarla después?','Can I pause a route and continue later?'), 'a': t('Sí, tu progreso se guarda automáticamente. Puedes retomar la ruta cuando quieras.','Yes, your progress is saved automatically. You can resume the route whenever you want.')},
+              {'q': t('¿Cómo colecciono insignias?','How do I collect badges?'), 'a': t('Completa todos los sitios de una ruta para desbloquear su insignia. Cada ruta tiene una insignia única que queda en tu perfil.','Complete all stops on a route to unlock its badge. Each route has a unique badge that stays in your profile.')},
+              {'q': t('¿Dónde quedan mis fotos y mis premios?','Where do my photos and prizes go?'), 'a': t('Las fotos que tomas al validar un sitio se guardan en la galería de tu celular. Tus premios están en tu Perfil, en "Mis premios", con su código y su QR para canjear en el lugar.','The photos you take when validating a spot are saved in your phone gallery. Your prizes are in your Profile, under "My prizes", with a code and QR to redeem on site.')},
+              {'q': t('¿Qué hago en una emergencia?','What do I do in an emergency?'), 'a': t('Toca el botón SOS de la app: allí están las líneas de emergencia, los CAI (puntos de apoyo de la Policía) cercanos y los consulados.','Tap the SOS button in the app: it lists emergency lines, nearby CAI police support points and consulates.')},
+              {'q': t('¿Puedo usar la app en inglés?','Can I use the app in English?'), 'a': t('Sí. En tu Perfil toca el botón de idioma (🌐) para cambiar entre español e inglés.','Yes. In your Profile tap the language button (🌐) to switch between Spanish and English.')},
+              {'q': t('¿Las rutas y los circuitos tienen costo?','Do routes and circuits cost anything?'), 'a': t('Las rutas se pueden explorar sin costo. Algunos circuitos, pasaportes y festivales tienen su propio valor o requisitos, y los verás en cada uno antes de participar.','Routes can be explored at no cost. Some circuits, passports and festivals have their own price or requirements, shown on each one before you join.')},
+              {'q': t('¿Cómo doy mi opinión?','How do I share feedback?'), 'a': t('Ve a tu Perfil → "Dar mi opinión". Tus comentarios llegan directamente al equipo de Rutero MDE.','Go to your Profile → "Share feedback". Your comments go directly to the Rutero MDE team.')},
             ].map((faq) => Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(14),
@@ -488,8 +506,8 @@ class ProfileScreen extends StatelessWidget {
                           color: RDSColor.card,
                           border: Border.all(color: RDSColor.gold.withOpacity(0.5), width: 2),
                           boxShadow: [BoxShadow(color: RDSColor.gold.withOpacity(0.25), blurRadius: 24, spreadRadius: 2)]),
-                        child: ClipOval(child: AuthService.currentUser?.photoURL != null
-                          ? Image.network(AuthService.currentUser!.photoURL!,
+                        child: ClipOval(child: _fotoPerfilUrl(AuthService.currentUser) != null
+                          ? Image.network(_fotoPerfilUrl(AuthService.currentUser)!,
                               fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) => Center(
                                 child: Text(nivelEmoji, style: const TextStyle(fontSize: 48))))
@@ -711,10 +729,6 @@ class ProfileScreen extends StatelessWidget {
             onTap: () => Navigator.of(context, rootNavigator: false).push(
               MaterialPageRoute(builder: (_) => MisPremiosScreen()))),
           ProfileMenuItem(
-            icon: RDSIcons.camera, label: t('Mis fotos','My photos'),
-            onTap: () => Navigator.of(context, rootNavigator: false).push(
-              MaterialPageRoute(builder: (_) => MisFotosScreen()))),
-          ProfileMenuItem(
             emoji: '✏️', label: t('Editar perfil','Edit profile'),
             onTap: () => _mostrarEditarPerfil(context)),
           ProfileMenuItem(
@@ -724,14 +738,6 @@ class ProfileScreen extends StatelessWidget {
           ProfileMenuItem(
             emoji: '🎵', label: t('Configuración de audio','Audio settings'),
             onTap: () => _mostrarAudio(context)),
-          ProfileMenuItem(
-            emoji: '👁️', label: t('Previsualizar perfil público', 'Preview public profile'),
-            onTap: () {
-              final user = AuthService.currentUser;
-              final nombre = user?.displayName ?? user?.email?.split('@').first ?? 'Rutero';
-              Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => PerfilPublicoScreen(usuario: nombre)));
-            }),
           ProfileMenuItem(
             emoji: '📤', label: t('Compartir mi perfil', 'Share my profile'),
             onTap: () {
@@ -752,22 +758,6 @@ class ProfileScreen extends StatelessWidget {
           ProfileMenuItem(
             emoji: '❓', label: t('Ayuda y soporte','Help & support'),
             onTap: () => _mostrarAyuda(context)),
-          // 💰 Toggle moneda — solo visible para admin/desarrollador
-          if (esAdmin) ProfileMenuItem(
-            emoji: '💰',
-            label: esTurista
-              ? t('Moneda: USD → Cambiar a COP', 'Currency: USD → Switch to COP')
-              : t('Moneda: COP → Cambiar a USD', 'Currency: COP → Switch to USD'),
-            onTap: () {
-              if (monedaOverride.value == null) {
-                monedaOverride.value = esTurista ? 'COP' : 'USD';
-              } else if (monedaOverride.value == 'COP') {
-                monedaOverride.value = 'USD';
-              } else {
-                monedaOverride.value = 'COP';
-              }
-              langNotifier.value = langNotifier.value;
-            }),
           ValueListenableBuilder<String>(
             valueListenable: langNotifier,
             builder: (_, lang, __) => ProfileMenuItem(
@@ -800,7 +790,7 @@ class ProfileScreen extends StatelessWidget {
               })),
           ProfileMenuItem(
             emoji: '💬',
-            label: t('Dar mi opinión · Beta', 'Share feedback · Beta'),
+            label: t('Dar mi opinión', 'Share feedback'),
             onTap: () => Navigator.of(context, rootNavigator: false).push(
               MaterialPageRoute(builder: (_) => FeedbackBetaScreen()))),
           const SizedBox(height: 4),

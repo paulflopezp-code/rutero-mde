@@ -4,7 +4,6 @@
 //  Clases:
 //    MapScreen, _MapScreenState
 //    _FabOpcion, _AvatarRutero, _AvatarRuteroState, _BubbleTailPainter
-//    MisFotosScreen, _MisFotosScreenState
 //    _PremioCard, _PremioCardState, _AliadoRutaCard, _WelcomeChip
 //    _HeaderChip, _FiltroChip
 //    _FeriaCountdownWidget, _FeriaCountdownWidgetState, _CountBox, _Sep
@@ -12,7 +11,6 @@
 //    _ConsejosCard, _ConsejosCardState
 //    _RuteroAppBar, _MetaChip
 //    _TransporteAliadoCard, _TransporteAliadoCardState
-//    _MuseoEscobarCard, _MuseoEscobarCardState
 //    _PasoHopOn, _SiteItem, _RDSMetricChip, _CardCodigoAliado
 //    _MapStat, _ProfileStat, _BadgeChip, _SwitchTile, _ProfileMenuItem
 //    _LogroCard, _LogroStat, _CamBtn, BottomNav, NavItem (públicas — usadas por main_shell.dart)
@@ -115,10 +113,14 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   CiudadRegistrada? _ciudadMapa;
 
   // ── Capa EnCicla ─────────────────────────────────────────────────────────
-  bool _mostrarEnCicla = true; // siempre visible — puntos fijos en el mapa
+  bool _mostrarEnCicla = false; // oculto por defecto — el usuario lo activa desde el botón; se ve solo con zoom >= 12
   List<Map<String, dynamic>> _estacionesEnCicla = [];
   Map<String, dynamic>? _estacionEnCiclaSeleccionada;
   double _zoomActual = 13.5; // zoom inicial — EnCicla/Whoosh visible desde 12.0
+
+  // ── Capa Puntos de interés (históricos / referencia — sin comercios) ─────
+  bool _mostrarPOI = false; // oculta por defecto; el usuario la activa
+  List<Map<String, dynamic>> _puntosInteres = [];
 
   // ── Capa Whoosh ──────────────────────────────────────────────────────────
   bool _mostrarWhoosh = false;
@@ -171,6 +173,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
         if (!mounted) return;
         _cargarEstacionesEnCicla();
         _cargarEstacionesWhoosh();
+        _cargarPuntosInteres();
       });
       // ── Forzar carga si aún no está lista ──────────────────────────
       if (!RutasService().cargado) {
@@ -199,6 +202,111 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     } catch (e) {
       debugPrint('⚠️ setMapStyle falló: $e');
     }
+  }
+
+  /// Puntos de interés (patrimonio, iglesias, cultura, parques, miradores, Metro).
+  /// Doc: capas_mapa/puntos_interes → { puntos: [ {id,nombre,categoria,lat,lng} ] }
+  Future<void> _cargarPuntosInteres() async {
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('capas_mapa').doc('puntos_interes').get();
+      if (!doc.exists) return;
+      final lista = (doc.data()?['puntos'] as List<dynamic>? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      if (mounted) setState(() { _puntosInteres = lista; _markersCache = null; });
+    } catch (e) {
+      debugPrint('POI: error cargando puntos de interés — $e');
+    }
+  }
+
+  static const Map<String, double> _poiHue = {
+    'patrimonio': BitmapDescriptor.hueOrange,
+    'iglesia':    BitmapDescriptor.hueViolet,
+    'cultura':    BitmapDescriptor.hueAzure,
+    'parque':     BitmapDescriptor.hueGreen,
+    'mirador':    BitmapDescriptor.hueRose,
+    'metro':      BitmapDescriptor.hueCyan,
+  };
+
+  static const Map<String, IconData> _poiGlifo = {
+    'patrimonio': Icons.account_balance_rounded,
+    'iglesia':    Icons.church_rounded,
+    'cultura':    Icons.palette_rounded,
+    'parque':     Icons.park_rounded,
+    'mirador':    Icons.landscape_rounded,
+    'metro':      Icons.directions_subway_rounded,
+  };
+
+  /// Pin discreto de lugar de interés: mismo lenguaje visual de Rutero,
+  /// sin colores chillones. La categoría se distingue por el glifo.
+  Future<BitmapDescriptor> _crearPinPOI(IconData glifo) async {
+    const double size = 84.0;
+    const Offset c = Offset(size / 2, size / 2);
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    // Sombra suave
+    canvas.drawCircle(Offset(c.dx, c.dy + 3), 32,
+        Paint()..color = Colors.black54
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+    // Disco oscuro
+    canvas.drawCircle(c, 32, Paint()..color = const Color(0xFF0D1A0B));
+    // Aro dorado fino
+    canvas.drawCircle(c, 32, Paint()
+      ..color = RDSColor.gold.withOpacity(0.9)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3);
+    // Glifo crema
+    final tp = TextPainter(
+      text: TextSpan(
+        text: String.fromCharCode(glifo.codePoint),
+        style: TextStyle(
+          fontSize: 40,
+          fontFamily: glifo.fontFamily,
+          package: glifo.fontPackage,
+          color: const Color(0xFFF1E9D2))),
+      textDirection: TextDirection.ltr)..layout();
+    tp.paint(canvas, Offset(c.dx - tp.width / 2, c.dy - tp.height / 2));
+    final img = await recorder.endRecording().toImage(size.toInt(), size.toInt());
+    final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+    return BitmapDescriptor.fromBytes(bytes!.buffer.asUint8List());
+  }
+
+  String _poiEtiqueta(String cat) {
+    switch (cat) {
+      case 'patrimonio': return t('Patrimonio', 'Heritage');
+      case 'iglesia':    return t('Iglesia', 'Church');
+      case 'cultura':    return t('Museos y cultura', 'Museums & culture');
+      case 'parque':     return t('Parque o plaza', 'Park or square');
+      case 'mirador':    return t('Mirador', 'Viewpoint');
+      case 'metro':      return t('Metro y transporte', 'Metro & transit');
+      default:           return cat;
+    }
+  }
+
+  void _mostrarInfoPOI(Map<String, dynamic> p) {
+    final nombre = p['nombre']?.toString() ?? '';
+    final cat = p['categoria']?.toString() ?? '';
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: RDSColor.surface,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text(nombre,
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: RDSColor.textPrimary))),
+            IconButton(icon: const Icon(Icons.close, color: RDSColor.textMuted),
+                onPressed: () => Navigator.pop(context)),
+          ]),
+          Text(_poiEtiqueta(cat),
+              style: const TextStyle(fontSize: 13, color: RDSColor.textMuted)),
+          const SizedBox(height: 12),
+        ]),
+      ),
+    );
   }
 
   Future<void> _cargarEstacionesEnCicla() async {
@@ -363,6 +471,13 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     catch (e) { debugPrint('🔴 whoosh error: $e'); }
     try { _iconCache['whoosh_sel']  = await _crearPinWhoosh(seleccionado: true); }
     catch (e) { debugPrint('🔴 whoosh_sel error: $e'); }
+    // Pines de lugares de interés — estilo Rutero (disco oscuro, aro dorado, glifo crema)
+    for (final cat in _poiGlifo.keys) {
+      try { _iconCache['poi_$cat'] = await _crearPinPOI(_poiGlifo[cat]!); }
+      catch (e) { debugPrint('🔴 poi_$cat error: $e'); }
+    }
+    try { _iconCache['poi_default'] = await _crearPinPOI(Icons.place_rounded); }
+    catch (e) { debugPrint('🔴 poi_default error: $e'); }
     if (mounted) setState(() => _iconsLoaded = true);
   }
 
@@ -517,7 +632,10 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     {"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#2a3a1a"}]},
     {"featureType":"water","elementType":"geometry","stylers":[{"color":"#0a1a2a"}]},
     {"featureType":"poi.park","elementType":"geometry","stylers":[{"color":"#0d1f0d"}]},
-    {"featureType":"transit","elementType":"geometry","stylers":[{"color":"#1a2a14"}]}
+    {"featureType":"transit","elementType":"geometry","stylers":[{"color":"#1a2a14"}]},
+    {"featureType":"poi.business","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.medical","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.sports_complex","stylers":[{"visibility":"off"}]}
   ]''';
 
   /// Devuelve los sitios filtrados, usando caché para evitar reconstruir en cada build.
@@ -656,6 +774,27 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                 CameraUpdate.newLatLngZoom(LatLng(lat, lng), 16));
             _mostrarInfoEnCicla(est);
           },
+        ));
+      }
+    }
+
+    // ── Marcadores de puntos de interés (pequeños, solo con zoom cercano) ──
+    if (_mostrarPOI && _zoomActual >= 14.0) {
+      for (final p in _puntosInteres) {
+        final lat = (p['lat'] as num?)?.toDouble();
+        final lng = (p['lng'] as num?)?.toDouble();
+        if (lat == null || lng == null) continue;
+        final cat = p['categoria']?.toString() ?? '';
+        markers.add(Marker(
+          markerId: MarkerId('poi_${p['id'] ?? p['nombre']}'),
+          position: LatLng(lat, lng),
+          icon: _iconCache['poi_$cat'] ?? _iconCache['poi_default']
+              ?? BitmapDescriptor.defaultMarkerWithHue(_poiHue[cat] ?? BitmapDescriptor.hueAzure),
+          anchor: const Offset(0.5, 0.5),
+          alpha: 0.95,
+          zIndex: 0.5,
+          infoWindow: InfoWindow.noText,
+          onTap: () => _mostrarInfoPOI(p),
         ));
       }
     }
@@ -1074,6 +1213,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
 
   Future<void> _mostrarRutasCercanas() async {
     LatLng posActual;
+    bool sinUbicacion = false;
     try {
       final pos = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.medium,
@@ -1081,6 +1221,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       posActual = LatLng(pos.latitude, pos.longitude);
     } catch (_) {
       posActual = _centerCiudad;
+      sinUbicacion = true;
     }
     final cercanas = _rutasCercanas(desde: posActual);
     if (!mounted) return;
@@ -1089,10 +1230,13 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(t('Rutas cerca de vos', 'Routes near you'),
+          Text(t('Rutas cerca de ti', 'Routes near you'),
             style: RDSType.headlineLg.copyWith(color: RDSColor.gold)),
           const SizedBox(height: 4),
-          Text(t('Las más cercanas a tu posición actual', 'Closest to your current position'),
+          Text(sinUbicacion
+              ? t('No pudimos ver tu ubicación (revisa el permiso de GPS). Distancias desde el centro de la ciudad.',
+                  "We couldn't get your location (check GPS permission). Distances are from the city center.")
+              : t('Las más cercanas a tu posición actual', 'Closest to your current position'),
             style: RDSType.bodySm),
           const SizedBox(height: 20),
           ...cercanas.map((ruta) {
@@ -1156,6 +1300,8 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
         onTap: () { setState(() => _fabExpandido = false); _mostrarRutasCercanas(); }),
       _FabOpcion(icon: RDSIcons.transport,   label: _mostrarEnCicla ? t('Ocultar EnCicla','Hide EnCicla') : t('Ver EnCicla','Show EnCicla'), color: const Color(0xFF0066CC),
         onTap: () => setState(() { _fabExpandido = false; _mostrarEnCicla = !_mostrarEnCicla; _markersCache = null; })),
+      _FabOpcion(icon: RDSIcons.navExplore,  label: _mostrarPOI ? t('Ocultar lugares de interés','Hide places of interest') : t('Ver lugares de interés','Show places of interest'), color: const Color(0xFFE08A2E),
+        onTap: () => setState(() { _fabExpandido = false; _mostrarPOI = !_mostrarPOI; _markersCache = null; })),
       _FabOpcion(icon: RDSIcons.transport,   label: _mostrarWhoosh ? t('Ocultar Whoosh','Hide Whoosh') : t('Ver Whoosh 🛴','Show Whoosh 🛴'), color: const Color(0xFFFFD700),
         onTap: () => setState(() { _fabExpandido = false; _mostrarWhoosh = !_mostrarWhoosh; _markersCache = null; })),
       _FabOpcion(icon: RDSIcons.planner,     label: t('Ver ValentINA','View BenjamINT'),    color: RDSColor.orchid,
@@ -1232,7 +1378,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     if (uid == null) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(t('Iniciá sesión para ver el plan de ValentINA en el mapa',
+        content: Text(t('Inicia sesión para ver el plan de ValentINA en el mapa',
                        'Sign in to see your Planner on the map')),
         backgroundColor: RDSColor.accent));
       return;
@@ -1779,403 +1925,6 @@ class _BubbleTailPainter extends CustomPainter {
 
 // ─────────────────────────────────────────
 //  WIDGET AVATAR CON TIP
-class MisFotosScreen extends StatefulWidget {
-  const MisFotosScreen({super.key});
-  @override
-  State<MisFotosScreen> createState() => _MisFotosScreenState();
-}
-
-class _MisFotosScreenState extends State<MisFotosScreen> {
-  String _filtroRuta = 'Todas';
-  final List<String> _rutas = ['Todas'];
-
-  @override
-  Widget build(BuildContext context) {
-    final user = AuthService.currentUser;
-    return Scaffold(
-      backgroundColor: RDSColor.base,
-      body: Column(children: [
-        // Header
-        Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Color(0xFF0A1A0A), Color(0xFF0F2010)])),
-          child: SafeArea(child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(children: [
-              Row(children: [
-                GestureDetector(onTap: () => Navigator.of(context, rootNavigator: false).pop(),
-                  child: Container(width: 36, height: 36,
-                    decoration: BoxDecoration(color: Colors.black.withOpacity(0.4), shape: BoxShape.circle),
-                    child: const Center(child: Icon(RDSIcons.back, color: RDSColor.textPrimary, size: 18)))),
-                const SizedBox(width: 14),
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(tMisFotos, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900,
-                    color: RDSColor.textPrimary, letterSpacing: 2)),
-                  Text(tRecuerdosRutas, style: const TextStyle(fontSize: 11, color: RDSColor.textMuted)),
-                ]),
-              ]),
-            ])))),
-
-        // Contenido
-        Expanded(
-          child: user == null
-            ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text('🔒', style: TextStyle(fontSize: 48)),
-                const SizedBox(height: 12),
-                Text(tIniciarSesionFotos,
-                  style: const TextStyle(color: RDSColor.textMuted, fontSize: 14)),
-              ]))
-            : StreamBuilder<QuerySnapshot>(
-                stream: FirebaseFirestore.instance
-                  .collection('usuarios').doc(user.uid)
-                  .collection('fotos')
-                  .orderBy('fecha', descending: true)
-                  .snapshots(),
-                builder: (ctx, snap) {
-                  if (snap.connectionState == ConnectionState.waiting)
-                    return const Center(child: CircularProgressIndicator(color: RDSColor.green));
-                  final fotos = snap.data?.docs ?? [];
-                  if (fotos.isEmpty)
-                    return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Text('📸', style: TextStyle(fontSize: 64)),
-                      const SizedBox(height: 16),
-                      Text(t('Aún no tienes fotos', 'No photos yet'),
-                        style: const TextStyle(color: RDSColor.textPrimary, fontSize: 18, fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 8),
-                      Text(t('Completa sitios en tus rutas\npara coleccionar recuerdos',
-                             'Complete spots on your routes\nto collect memories'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: RDSColor.textMuted, fontSize: 13, height: 1.5)),
-                      const SizedBox(height: 24),
-                      GestureDetector(
-                        onTap: () { if (Navigator.canPop(context)) Navigator.pop(context); },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(colors: [RDSColor.green, RDSColor.gold]),
-                            borderRadius: BorderRadius.circular(RDSRadius.xl)),
-                          child: Text(t('EXPLORAR RUTAS', 'EXPLORE ROUTES'),
-                            style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)))),
-                    ]));
-
-                  // Construir lista de rutas para filtro
-                  final rutasSet = {'Todas', ...fotos.map((f) => (f.data() as Map)['ruta']?.toString() ?? '')};
-                  final rutasList = rutasSet.where((r) => r.isNotEmpty).toList();
-
-                  final fotosFiltradas = _filtroRuta == 'Todas'
-                    ? fotos
-                    : fotos.where((f) => (f.data() as Map)['ruta'] == _filtroRuta).toList();
-
-                  return Column(children: [
-                    // Stats bar
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                      color: RDSColor.card,
-                      child: Row(children: [
-                        _MapStat(valor: '${fotos.length}', label: 'Fotos', color: RDSColor.green),
-                        Container(width: 1, height: 30, color: Colors.white.withOpacity(0.08),
-                          margin: const EdgeInsets.symmetric(horizontal: 16)),
-                        _MapStat(valor: '${rutasList.length - 1}', label: 'Rutas', color: RDSColor.gold),
-                        Container(width: 1, height: 30, color: Colors.white.withOpacity(0.08),
-                          margin: const EdgeInsets.symmetric(horizontal: 16)),
-                        _MapStat(valor: '${fotosFiltradas.length}', label: 'Mostrando', color: RDSColor.orchid),
-                      ])),
-
-                    // Filtro por ruta
-                    if (rutasList.length > 2)
-                      Container(
-                        height: 44,
-                        color: RDSColor.surface,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          itemCount: rutasList.length,
-                          itemBuilder: (_, i) {
-                            final ruta = rutasList[i];
-                            final activo = _filtroRuta == ruta;
-                            return GestureDetector(
-                              onTap: () => setState(() => _filtroRuta = ruta),
-                              child: Container(
-                                margin: const EdgeInsets.only(right: 8),
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: activo ? RDSColor.green.withOpacity(0.2) : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: activo ? RDSColor.green : Colors.white.withOpacity(0.12))),
-                                child: Text(ruta == 'Todas' ? 'Todas' : ruta.split(' ').first,
-                                  style: TextStyle(
-                                    color: activo ? RDSColor.green : RDSColor.textMuted,
-                                    fontSize: 11, fontWeight: activo ? FontWeight.w700 : FontWeight.normal))));
-                          })),
-
-                    // Grid de fotos
-                    Expanded(
-                      child: GridView.builder(
-                        padding: const EdgeInsets.all(12),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                          childAspectRatio: 0.75),
-                        itemCount: fotosFiltradas.length,
-                        itemBuilder: (ctx, i) {
-                          final data = fotosFiltradas[i].data() as Map<String, dynamic>;
-                          final url = data['storageUrl']?.toString().isNotEmpty == true
-                              ? data['storageUrl']?.toString()
-                              : data['url']?.toString();
-                          final sitio = data['sitio']?.toString() ?? '';
-                          final ruta = data['ruta']?.toString() ?? '';
-                          final emoji = data['emoji']?.toString() ?? '📍';
-                          final rutaEmoji = data['rutaEmoji']?.toString() ?? '🗺️';
-                          final acento = data['acento'] != null
-                            ? Color((data['acento'] as int?) ?? 0)
-                            : RDSColor.green;
-                          final fecha = (data['fecha'] as Timestamp?)?.toDate();
-
-                          return GestureDetector(
-                            onTap: () => _verFotoCompleta(context, data),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: RDSColor.card,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: acento.withOpacity(0.3)),
-                                boxShadow: [BoxShadow(
-                                  color: Colors.black.withOpacity(0.3), blurRadius: 8)]),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(16),
-                                child: Stack(fit: StackFit.expand, children: [
-                                  // Foto: URL real > archivo local > placeholder
-                                  url != null
-                                    ? Image.network(url, fit: BoxFit.cover,
-                                        loadingBuilder: (_, child, progress) => progress == null
-                                          ? child
-                                          : Container(color: RDSColor.surface,
-                                              child: const Center(child: CircularProgressIndicator(
-                                                color: RDSColor.green, strokeWidth: 2))),
-                                        errorBuilder: (_, __, ___) {
-                                          final localPath = data['localPath']?.toString();
-                                          return localPath != null && File(localPath).existsSync()
-                                            ? Image.file(File(localPath), fit: BoxFit.cover)
-                                            : _placeholderFoto(emoji, acento);
-                                        })
-                                    : (() {
-                                        final localPath = data['localPath']?.toString();
-                                        return localPath != null && File(localPath).existsSync()
-                                          ? Image.file(File(localPath), fit: BoxFit.cover)
-                                          : _placeholderFoto(emoji, acento);
-                                      })(),
-                                  // Overlay inferior
-                                  Positioned(bottom: 0, left: 0, right: 0,
-                                    child: Container(
-                                      padding: const EdgeInsets.all(10),
-                                      decoration: const BoxDecoration(
-                                        gradient: LinearGradient(
-                                          begin: Alignment.bottomCenter, end: Alignment.topCenter,
-                                          colors: [Colors.black87, Colors.transparent])),
-                                      child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min, children: [
-                                        Text('$emoji $sitio',
-                                          style: const TextStyle(color: RDSColor.textPrimary, fontSize: 11,
-                                            fontWeight: FontWeight.w700),
-                                          maxLines: 1, overflow: TextOverflow.ellipsis),
-                                        Text('$rutaEmoji ${ruta.split(' ').take(2).join(' ')}',
-                                          style: TextStyle(color: acento, fontSize: 9),
-                                          maxLines: 1, overflow: TextOverflow.ellipsis),
-                                        if (fecha != null)
-                                          Text('${fecha.day}/${fecha.month}/${fecha.year}',
-                                            style: const TextStyle(color: RDSColor.textMuted, fontSize: 9)),
-                                      ]))),
-                                  // Badge compartir
-                                  Positioned(top: 8, right: 8,
-                                    child: GestureDetector(
-                                      onTap: () => _compartirFoto(data),
-                                      child: Container(width: 30, height: 30,
-                                        decoration: BoxDecoration(
-                                          color: Colors.black.withOpacity(0.6),
-                                          shape: BoxShape.circle),
-                                        child: const Center(
-                                          child: Text('↗️', style: TextStyle(fontSize: 14)))))),
-                                ]))));
-                        })),
-                  ]);
-                })),
-      ]),
-    );
-  }
-
-  Widget _placeholderFoto(String emoji, Color acento) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: [acento.withOpacity(0.3), const Color(0xFF050A04)])),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text(emoji, style: const TextStyle(fontSize: 40)),
-        const SizedBox(height: 8),
-        Text(t('📸 Foto demo', '📸 Demo photo'), style: TextStyle(color: RDSColor.textMuted, fontSize: 10)),
-      ]));
-  }
-
-  void _verFotoCompleta(BuildContext context, Map<String, dynamic> data) {
-    final url = data['url']?.toString();
-    final sitio = data['sitio']?.toString() ?? '';
-    final ruta = data['ruta']?.toString() ?? '';
-    final emoji = data['emoji']?.toString() ?? '📍';
-    final acento = data['acento'] != null ? Color((data['acento'] as int?) ?? 0) : RDSColor.green;
-
-    showDialog(context: context, builder: (_) => Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 40),
-      child: Container(
-        decoration: BoxDecoration(
-          color: RDSColor.card,
-          borderRadius: BorderRadius.circular(24)),
-        clipBehavior: Clip.antiAlias,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-        ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.55,
-              maxWidth: double.infinity),
-            child: Stack(children: [
-              SizedBox(width: double.infinity,
-                child: (() {
-                  final localPath = data['localPath']?.toString();
-                  if (localPath != null && localPath.isNotEmpty && File(localPath).existsSync()) {
-                    return Image.file(File(localPath), fit: BoxFit.cover, width: double.infinity);
-                  } else if (url != null) {
-                    return Image.network(url, fit: BoxFit.cover, width: double.infinity,
-                      errorBuilder: (_, __, ___) => _placeholderFoto(emoji, acento));
-                  }
-                  return _placeholderFoto(emoji, acento);
-                })()),
-              Positioned(bottom: 0, left: 0, right: 0,
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter, end: Alignment.topCenter,
-                      colors: [Colors.black87, Colors.transparent])),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('$emoji $sitio',
-                      style: const TextStyle(color: RDSColor.textPrimary, fontSize: 16, fontWeight: FontWeight.w800),
-                      maxLines: 2, overflow: TextOverflow.ellipsis),
-                    Text(ruta, style: TextStyle(color: acento, fontSize: 12),
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                  ]))),
-            ]))),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          child: Row(children: [
-            Expanded(
-              child: GestureDetector(
-                onTap: () { Navigator.of(context, rootNavigator: true).pop(); _compartirFoto(data); },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  decoration: BoxDecoration(
-                    color: RDSColor.green.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: RDSColor.green.withOpacity(0.5))),
-                  child: Center(child: Text(t('↗️ Compartir', '↗️ Share'),
-                    style: TextStyle(color: RDSColor.green, fontWeight: FontWeight.w700)))))),
-            const SizedBox(width: 12),
-            Expanded(
-              child: GestureDetector(
-                onTap: () => Navigator.of(context, rootNavigator: true).pop(),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(14)),
-                  child: Center(child: Text(t('✕ Cerrar', '✕ Close'),
-                    style: TextStyle(color: RDSColor.textMuted, fontWeight: FontWeight.w700)))))),
-          ])),
-      ]))));
-  }
-
-  Future<void> _compartirFoto(Map<String, dynamic> data) async {
-    final sitio  = data['sitio']?.toString() ?? '';
-    final ruta   = data['ruta']?.toString() ?? '';
-    final url    = data['url']?.toString();
-    final localPath = data['localPath']?.toString();
-
-    try {
-      // Texto de acompañamiento con hashtags según la ruta
-      final tags = hashtagsPorContexto(ruta, restaurante: sitio);
-      final texto = t(
-        '📍 Visité $sitio en la ruta "$ruta" con Rutero MDE 🌿\n'
-        '¡Descubre Medellín de forma gamificada! 🗺️\n'
-        '\n$tags\n'
-        'rutero-mde.web.app',
-        '📍 I visited $sitio on the "$ruta" route with Rutero MDE 🌿\n'
-        'Discover Medellín in a gamified way! 🗺️\n'
-        '\n#RuteroMDE #Medellin #TourismMedellin\n'
-        'rutero-mde.web.app');
-
-      // Intentar compartir imagen si existe localmente
-      // En iOS solo funciona desde directorio temporal
-      if (localPath != null && File(localPath).existsSync()) {
-        final tempDir = await getTemporaryDirectory();
-        final tempShare = File('${tempDir.path}/rutero_share_${DateTime.now().millisecondsSinceEpoch}.jpg');
-        await File(localPath).copy(tempShare.path);
-        await Share.shareXFiles(
-          [XFile(tempShare.path)],
-          text: texto,
-          subject: 'Rutero MDE — $sitio',
-          sharePositionOrigin: Rect.fromLTWH(
-            MediaQuery.of(context).size.width / 4,
-            MediaQuery.of(context).size.height / 2,
-            MediaQuery.of(context).size.width / 2, 100));
-        return;
-      }
-
-      // Si solo tiene URL (Firebase Storage) — descargar temporalmente y compartir
-      if (url != null && url.isNotEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(t('Preparando foto...', 'Preparing photo...')),
-          backgroundColor: RDSColor.green,
-          duration: const Duration(seconds: 2)));
-
-        final response = await http.get(Uri.parse(url));
-        if (response.statusCode == 200) {
-          final tempDir = await getTemporaryDirectory();
-          final tempFile = File(
-            '${tempDir.path}/rutero_${sitio.replaceAll(' ', '_')}_${DateTime.now().millisecondsSinceEpoch}.jpg');
-          await tempFile.writeAsBytes(response.bodyBytes);
-          await Share.shareXFiles(
-            [XFile(tempFile.path)],
-            text: texto,
-            subject: 'Rutero MDE — $sitio',
-            sharePositionOrigin: Rect.fromLTWH(
-              MediaQuery.of(context).size.width / 4,
-              MediaQuery.of(context).size.height / 2,
-              MediaQuery.of(context).size.width / 2, 100));
-          return;
-        }
-      }
-
-      // Fallback: compartir solo texto
-      await Share.share(texto,
-        subject: 'Rutero MDE — $sitio',
-        sharePositionOrigin: Rect.fromLTWH(
-          MediaQuery.of(context).size.width / 4,
-          MediaQuery.of(context).size.height / 2,
-          MediaQuery.of(context).size.width / 2, 100));
-
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(t('Error al compartir: $e', 'Error sharing: $e')),
-          backgroundColor: RDSColor.accent,
-          duration: const Duration(seconds: 3)));
-      }
-    }
-  }
-}
-
 class _PremioCard extends StatefulWidget {
   final Map<String, dynamic> ruta;
   final int totalSitios;
@@ -3228,186 +2977,6 @@ class _TransporteAliadoCardState extends State<_TransporteAliadoCard> {
         Text(t(
             '💡 El servicio se paga directamente a Alianza Local Tours',
             '💡 The service is paid directly to Alianza Local Tours'),
-          style: const TextStyle(color: RDSColor.textMuted, fontSize: 10, fontStyle: FontStyle.italic)),
-      ]),
-    );
-  }
-}
-
-// ════════════════════════════════════════════════════════════════════════════
-//  MUSEO DE PABLO ESCOBAR (San Javier) — Card de agenda de visita (29/06/2026)
-// ════════════════════════════════════════════════════════════════════════════
-//  CONTEXTO:
-//   • Reunión con Laura Escobar (sobrina de Pablo Escobar, cel 302 244 9897)
-//     el 29/06/2026. Propietaria/gestora del museo en San Javier.
-//   • Modelo: turista contacta directo por WhatsApp para programar su visita.
-//   • Rutero MDE genera código único por sesión (RUT-PEM-NNNN) para que Laura
-//     pueda identificar referidos de la app y aplicar comisión del 10% sobre
-//     compras del turista en el museo.
-//   • Sin cobro adicional al turista — el museo cobra su entrada/compras directo.
-//   • TODO: cuando se formalice como aliado en admin.html CRM, mover el número
-//     de WhatsApp y % comisión a Firestore (mismo patrón AliadosService).
-// ════════════════════════════════════════════════════════════════════════════
-
-bool _tieneAliadoMuseoEscobar(Map<String, dynamic> ruta) {
-  final nombre = (ruta['nombre']?.toString() ?? '').toUpperCase();
-  // Solo en RUTA MEMORIA Y REFLEXIÓN — no en MEMORIA Y DERECHOS HUMANOS ni TRANSFORMACIÓN
-  if (nombre.contains('DERECHOS')) return false;
-  if (nombre.contains('TRANSFORMACI')) return false;
-  return nombre.contains('MEMORIA') || nombre.contains('REFLEXI');
-}
-
-class _MuseoEscobarCard extends StatefulWidget {
-  final Map<String, dynamic> ruta;
-  const _MuseoEscobarCard({required this.ruta});
-
-  @override
-  State<_MuseoEscobarCard> createState() => _MuseoEscobarCardState();
-}
-
-class _MuseoEscobarCardState extends State<_MuseoEscobarCard> {
-  // WhatsApp de Laura Escobar — Museo Beyond Escobar (confirmado 29/06/2026)
-  // Calle 39 # 107-72, Barrio 20 de Julio, Comuna 13, Medellín
-  // Metro: Floresta (Línea B) a 3 min caminando
-  // TODO: mover a Firestore cuando se formalice como aliado en admin.html
-  static const String _whatsappMuseo = '573022449897';
-
-  late final String _codigo;
-
-  @override
-  void initState() {
-    super.initState();
-    // Código único por sesión de visualización — formato RUT-PEM-NNNN
-    final rnd = math.Random();
-    final numero = (1000 + rnd.nextInt(9000)).toString();
-    _codigo = 'RUT-PEM-$numero';
-  }
-
-  Future<void> _abrirWhatsApp() async {
-    final mensajeES =
-        'Hola 👋 Vengo de Rutero MDE 🗺️ '
-        'Quiero programar mi visita al Museo Beyond Escobar. '
-        'Mi código Rutero: $_codigo '
-        '¿Qué horarios tienen disponibles?';
-
-    final mensajeEN =
-        'Hi 👋 I found you through Rutero MDE 🗺️ '
-        "I'd like to schedule my visit to the Museo Beyond Escobar. "
-        'My Rutero code: $_codigo '
-        'What times are available?';
-
-    final mensaje = kLang == 'en' ? mensajeEN : mensajeES;
-    final urlMensaje = Uri.encodeComponent(mensaje);
-    final url = Uri.parse('https://wa.me/$_whatsappMuseo?text=$urlMensaje');
-
-    try {
-      final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
-      if (!ok && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          backgroundColor: Colors.red.shade700,
-          content: Text(t('No se pudo abrir WhatsApp', 'Could not open WhatsApp'))));
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          backgroundColor: Colors.red.shade700,
-          content: Text(t('Error al abrir WhatsApp: $e', 'Error opening WhatsApp: $e'))));
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [RDSColor.card, RDSColor.gold.withOpacity(0.08)]),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RDSColor.gold.withOpacity(0.35), width: 1.2),
-        boxShadow: [BoxShadow(color: RDSColor.gold.withOpacity(0.10), blurRadius: 16, offset: const Offset(0, 4))]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: RDSColor.gold.withOpacity(0.18),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: RDSColor.gold.withOpacity(0.4))),
-            child: Text(t('ALIADO', 'PARTNER'),
-              style: TextStyle(color: RDSColor.gold, fontSize: 9,
-                fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-          ),
-          const Spacer(),
-          const Text('🏛️', style: TextStyle(fontSize: 22)),
-        ]),
-        const SizedBox(height: 10),
-
-        Text(t('Museo Beyond Escobar', 'Museo Beyond Escobar'),
-          style: const TextStyle(color: RDSColor.textPrimary, fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 0.3)),
-        const SizedBox(height: 2),
-        Text(t('Cl. 39 # 107-72 · Barrio 20 de Julio · Metro Floresta · Cita previa',
-              'Cl. 39 # 107-72 · 20 de Julio · Metro Floresta · By appointment'),
-          style: const TextStyle(color: RDSColor.textMuted, fontSize: 11, fontStyle: FontStyle.italic)),
-
-        const SizedBox(height: 12),
-        Text(t(
-            '⚠️ Visita bajo tu propio criterio y siguiendo las recomendaciones de seguridad del recorrido.',
-            "⚠️ Visit at your own discretion and follow the route's safety guidance."),
-          style: const TextStyle(color: RDSColor.textPrimary, fontSize: 12, height: 1.4)),
-
-        const SizedBox(height: 14),
-
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: RDSColor.gold.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: RDSColor.gold.withOpacity(0.25))),
-          child: Row(children: [
-            const Text('🎫', style: TextStyle(fontSize: 16)),
-            const SizedBox(width: 8),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t('Tu código Rutero', 'Your Rutero code'),
-                style: const TextStyle(color: RDSColor.textMuted, fontSize: 9, letterSpacing: 1)),
-              const SizedBox(height: 1),
-              Text(_codigo,
-                style: const TextStyle(color: RDSColor.gold, fontSize: 14,
-                  fontWeight: FontWeight.w900, letterSpacing: 1.5)),
-            ])),
-          ]),
-        ),
-
-        const SizedBox(height: 12),
-
-        GestureDetector(
-          onTap: _abrirWhatsApp,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF25D366), Color(0xFF128C7E)]),
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [BoxShadow(color: const Color(0xFF25D366).withOpacity(0.35),
-                blurRadius: 12, offset: const Offset(0, 4))]),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              const Text('💬', style: TextStyle(fontSize: 18)),
-              const SizedBox(width: 10),
-              Text(t('PROGRAMAR VISITA POR WHATSAPP', 'SCHEDULE VISIT VIA WHATSAPP'),
-                style: const TextStyle(color: Colors.white, fontSize: 13,
-                  fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-            ]),
-          ),
-        ),
-
-        const SizedBox(height: 8),
-
-        Text(t(
-            '💡 La entrada y compras se pagan directamente en el museo',
-            '💡 Admission and purchases are paid directly at the museum'),
           style: const TextStyle(color: RDSColor.textMuted, fontSize: 10, fontStyle: FontStyle.italic)),
       ]),
     );

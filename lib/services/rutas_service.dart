@@ -53,7 +53,7 @@ const Map<String, String> kComoLlegarPorRuta = {
   'RUTA TRANSFORMACIÓN URBANA':
     '🚇 Metro L.A → Est. Acevedo\n🚡 Metrocable L.K → Est. La Aurora (España)\n🕐 ~25 min desde el centro',
   'RUTA MEMORIA Y REFLEXIÓN':
-    '🚇 Metro L.B → Est. Floresta\n🚶 3 min al Museo Beyond Escobar\n🕐 ~15 min desde el centro',
+    '🚇 Metro L.B → Est. Floresta\n🚶 Caminata corta entre los sitios de la ruta\n🕐 ~15 min desde el centro',
   'RUTA VERDE DEL NORTE':
     '🚇 Metro L.A → Est. Universidad\n🚶 5 min al Jardín Botánico y Parque Explora\n🕐 ~15 min desde El Poblado',
   'RUTA DEL METROCABLE & ARVÍ':

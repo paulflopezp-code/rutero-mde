@@ -155,6 +155,90 @@ class SitioCard extends StatelessWidget {
 // ════════════════════════════════════════════════════════════════════════════
 //  RouteDetailScreen
 // ════════════════════════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════════════════════════════
+//  PREVENTA — TRANSPORTE PRIVADO (prueba: Guatapé y Santa Fe de Antioquia)
+//  Abre WhatsApp con un mensaje ya escrito. Para apagarla: aplica() → false.
+// ══════════════════════════════════════════════════════════════════════════════
+class _PreventaTransporteCard extends StatelessWidget {
+  final String rutaNombre;
+  final Color acento;
+  const _PreventaTransporteCard({required this.rutaNombre, required this.acento});
+
+  static const String _whatsapp = '573194840611';
+
+  // Santa Fe de Antioquia: solo transporte. Guatapé: transporte + 3 beneficios.
+  bool get _soloTransporte => rutaNombre.toUpperCase().contains('SANTA FE');
+
+  static bool aplica(String nombre) {
+    final n = nombre.toUpperCase();
+    return n.contains('GUATAP') || n.contains('SANTA FE');
+  }
+
+  Future<void> _abrirWhatsapp() async {
+    final msg = t(
+      'Hola Felo, vi la ruta $rutaNombre en Rutero MDE y quiero cotizar el transporte privado. Somos ___ personas y la fecha sería ___.',
+      'Hi Felo, I saw the route $rutaNombre on Rutero MDE and I want a quote for private transport. We are ___ people and the date would be ___.');
+    final uri = Uri.parse('https://wa.me/$_whatsapp?text=${Uri.encodeComponent(msg)}');
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('⚠️ WhatsApp preventa: $e');
+    }
+  }
+
+  Widget _beneficio(String texto) => Padding(
+    padding: const EdgeInsets.only(bottom: 5),
+    child: Row(children: [
+      const Icon(Icons.check_rounded, color: RDSColor.gold, size: 16),
+      const SizedBox(width: 8),
+      Expanded(child: Text(texto,
+        style: const TextStyle(color: RDSColor.textPrimary, fontSize: 13.5))),
+    ]));
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(RDSSpace.md),
+      decoration: BoxDecoration(
+        color: RDSColor.surface,
+        borderRadius: RDSRadius.bLg,
+        border: Border.all(color: RDSColor.gold.withOpacity(0.7), width: 1.5)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(_soloTransporte
+            ? t('Transporte privado a Santa Fe de Antioquia',
+                'Private transport to Santa Fe de Antioquia')
+            : t('Transporte privado a Guatapé y La Piedra',
+                'Private transport to Guatapé and La Piedra'),
+          style: const TextStyle(
+            color: RDSColor.textPrimary, fontSize: 16, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
+        if (!_soloTransporte) ...[
+        _beneficio(t('Atención personalizada', 'Personal attention')),
+        _beneficio(t('Sin afanes: la ruta completa a tu ritmo',
+                     'No rush: the full route at your pace')),
+        _beneficio(t('Restaurante y artesanías recomendados',
+                     'Recommended restaurant and crafts')),
+        ],
+        const SizedBox(height: 8),
+        GestureDetector(
+          onTap: _abrirWhatsapp,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            decoration: BoxDecoration(
+              color: RDSColor.green, borderRadius: RDSRadius.bMd),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              const Icon(Icons.chat_rounded, color: Colors.white, size: 18),
+              const SizedBox(width: 8),
+              Text(t('Cotizar transporte', 'Get a transport quote'),
+                style: const TextStyle(
+                  color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+            ]))),
+      ]));
+  }
+}
+
 class RouteDetailScreen extends StatefulWidget {
   final Map<String, dynamic> ruta;
   final int progresoInicial;
@@ -379,7 +463,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         } else {
           _mostrarTipAvatar = true;
           _tipActual = t(
-            '¡Excelente! Completaste este sitio de la Feria. Seguí explorando en cualquier orden. 🌹',
+            '¡Excelente! Completaste este sitio de la Feria. Sigue explorando en cualquier orden. 🌹',
             'Excellent! You completed this Festival spot. Keep exploring in any order. 🌹');
           _poseActual = 'señalando';
         }
@@ -677,6 +761,14 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
         Expanded(child: SingleChildScrollView(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
 
+          // ── Preventa transporte privado (Guatapé y Santa Fe de Antioquia) ──
+          if (_PreventaTransporteCard.aplica(widget.ruta['nombre']?.toString() ?? '')) ...[
+            _PreventaTransporteCard(
+              rutaNombre: widget.ruta['nombre']?.toString() ?? '',
+              acento: acento),
+            const SizedBox(height: RDSSpace.lg),
+          ],
+
           // ── Hook emocional — ficha editorial ──────────────────────────
           if ((kLang == 'en' ? widget.ruta['hookEN'] : widget.ruta['hook']) != null) ...[
             Container(
@@ -851,15 +943,6 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 16),
               child: _TransporteAliadoCard(ruta: widget.ruta),
-            ),
-
-          // ── MUSEO DE PABLO ESCOBAR — Card de agenda + comisión (29/06/2026) ──
-          // Turista contacta directo por WhatsApp para programar su visita.
-          // Rutero MDE referencia con código único para cruce de comisión (10%) con Laura/el museo.
-          if (_tieneAliadoMuseoEscobar(widget.ruta))
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: _MuseoEscobarCard(ruta: widget.ruta),
             ),
 
           const SizedBox(height: 20),
@@ -2071,158 +2154,6 @@ class _PasoHopOn extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(child: Text(texto,
           style: const TextStyle(color: RDSColor.textPrimary, fontSize: 11, height: 1.4))),
-      ]),
-    );
-  }
-}
-
-// ── _tieneAliadoMuseoEscobar ───────────────────────────────────────────────
-bool _tieneAliadoMuseoEscobar(Map<String, dynamic> ruta) {
-  final nombre = (ruta['nombre']?.toString() ?? '').toUpperCase();
-  if (nombre.contains('DERECHOS')) return false;
-  if (nombre.contains('TRANSFORMACI')) return false;
-  return nombre.contains('MEMORIA') || nombre.contains('REFLEXI');
-}
-
-// ── _MuseoEscobarCard ──────────────────────────────────────────────────────
-class _MuseoEscobarCard extends StatefulWidget {
-  final Map<String, dynamic> ruta;
-  const _MuseoEscobarCard({required this.ruta});
-
-  @override
-  State<_MuseoEscobarCard> createState() => _MuseoEscobarCardState();
-}
-
-class _MuseoEscobarCardState extends State<_MuseoEscobarCard> {
-  static const String _whatsappMuseo = '573022449897';
-  late final String _codigo;
-
-  @override
-  void initState() {
-    super.initState();
-    final rnd = math.Random();
-    final numero = (1000 + rnd.nextInt(9000)).toString();
-    _codigo = 'RUT-PEM-$numero';
-  }
-
-  Future<void> _abrirWhatsApp() async {
-    final mensajeES =
-        'Hola 👋 Vengo de Rutero MDE 🗺️ '
-        'Quiero programar mi visita al Museo Beyond Escobar. '
-        'Mi código Rutero: $_codigo '
-        '¿Qué horarios tienen disponibles?';
-
-    final mensajeEN =
-        'Hi 👋 I found you through Rutero MDE 🗺️ '
-        "I'd like to schedule my visit to the Museo Beyond Escobar. "
-        'My Rutero code: $_codigo '
-        'What times are available?';
-
-    final mensaje = kLang == 'en' ? mensajeEN : mensajeES;
-    final urlMensaje = Uri.encodeComponent(mensaje);
-    final url = Uri.parse('https://wa.me/$_whatsappMuseo?text=$urlMensaje');
-
-    try {
-      final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
-      if (!ok && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          backgroundColor: Colors.red.shade700,
-          content: Text(t('No se pudo abrir WhatsApp', 'Could not open WhatsApp'))));
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          backgroundColor: Colors.red.shade700,
-          content: Text(t('Error al abrir WhatsApp: $e', 'Error opening WhatsApp: $e'))));
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [RDSColor.card, RDSColor.gold.withOpacity(0.08)]),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RDSColor.gold.withOpacity(0.35), width: 1.2),
-        boxShadow: [BoxShadow(color: RDSColor.gold.withOpacity(0.10), blurRadius: 16, offset: const Offset(0, 4))]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: RDSColor.gold.withOpacity(0.18),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: RDSColor.gold.withOpacity(0.4))),
-            child: Text(t('ALIADO', 'PARTNER'),
-              style: const TextStyle(color: RDSColor.gold, fontSize: 9,
-                fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-          ),
-          const Spacer(),
-          const Text('🏛️', style: TextStyle(fontSize: 22)),
-        ]),
-        const SizedBox(height: 10),
-        Text(t('Museo Beyond Escobar', 'Museo Beyond Escobar'),
-          style: const TextStyle(color: RDSColor.textPrimary, fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 0.3)),
-        const SizedBox(height: 2),
-        Text(t('Cl. 39 # 107-72 · Barrio 20 de Julio · Metro Floresta · Cita previa',
-              'Cl. 39 # 107-72 · 20 de Julio · Metro Floresta · By appointment'),
-          style: const TextStyle(color: RDSColor.textMuted, fontSize: 11, fontStyle: FontStyle.italic)),
-        const SizedBox(height: 12),
-        Text(t(
-            '⚠️ Visita bajo tu propio criterio y siguiendo las recomendaciones de seguridad del recorrido.',
-            "⚠️ Visit at your own discretion and follow the route's safety guidance."),
-          style: const TextStyle(color: RDSColor.textPrimary, fontSize: 12, height: 1.4)),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: RDSColor.gold.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: RDSColor.gold.withOpacity(0.25))),
-          child: Row(children: [
-            const Text('🎫', style: TextStyle(fontSize: 16)),
-            const SizedBox(width: 8),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t('Tu código Rutero', 'Your Rutero code'),
-                style: const TextStyle(color: RDSColor.textMuted, fontSize: 9, letterSpacing: 1)),
-              const SizedBox(height: 1),
-              Text(_codigo,
-                style: const TextStyle(color: RDSColor.gold, fontSize: 14,
-                  fontWeight: FontWeight.w900, letterSpacing: 1.5)),
-            ])),
-          ]),
-        ),
-        const SizedBox(height: 12),
-        GestureDetector(
-          onTap: _abrirWhatsApp,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF25D366), Color(0xFF128C7E)]),
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [BoxShadow(color: const Color(0xFF25D366).withOpacity(0.35),
-                blurRadius: 12, offset: const Offset(0, 4))]),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              const Text('💬', style: TextStyle(fontSize: 18)),
-              const SizedBox(width: 10),
-              Text(t('PROGRAMAR VISITA POR WHATSAPP', 'SCHEDULE VISIT VIA WHATSAPP'),
-                style: const TextStyle(color: Colors.white, fontSize: 13,
-                  fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(t(
-            '💡 La entrada y compras se pagan directamente en el museo',
-            '💡 Admission and purchases are paid directly at the museum'),
-          style: const TextStyle(color: RDSColor.textMuted, fontSize: 10, fontStyle: FontStyle.italic)),
       ]),
     );
   }
