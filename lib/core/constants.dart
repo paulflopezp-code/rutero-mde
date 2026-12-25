@@ -578,7 +578,7 @@ String normCiudad(String s) => s
 //  PRODUCCIÓN: reemplazar por pub_prod / prv_prod (post-SAS)
 // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const String kWompiPublicKey    = 'pub_test_UnyOl6w87wzskFp8bCBzfkzoA1LBzSj9';
-const String kWompiPrivateKey   = 'prv_test_SPZ5nxVxkZNvdsRy3SA7ofNwmlp4JGrQ';
+const String kWompiPrivateKey   = ''; // La llave privada NO va en la app ni en el repositorio: usar una Cloud Function al reactivar los pagos
 const String kWompiEventsKey    = 'test_events_KhivCjIs9YxKyz4mXJuypWLCqR8EGPfC';
 const String kWompiIntegrityKey = 'test_integrity_Vn4Ks0g9rAEWi5MXga5BUTtBut16gX5Z';
 const String kWompiRedirectUrl = 'https://rutero-mde.web.app/pago-exitoso';

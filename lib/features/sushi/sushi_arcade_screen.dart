@@ -1602,9 +1602,6 @@ class _SushiFighterDetalleScreenState
   String? _sedeActualId;         // sede donde hizo el check-in
   bool _gpsVerificando = false;
   String? _gpsMensaje; // null = sin intentar, '' = ok, 'TEXTO' = error
-  // Fallback por código cuando el GPS falla en circuito Sushi
-  bool _fallbackIntentado = false;
-  final _fallbackCodigoCtrl = TextEditingController();
   File? _fotoPlato;    // opcional — foto de la experiencia con marca de agua arcade
   bool _compartido = false; // true cuando el sistema confirma que se eligió una app para compartir
   File? _fotoFactura;  // obligatoria — foto de la factura (habilita la participación)
@@ -1629,7 +1626,6 @@ class _SushiFighterDetalleScreenState
   @override
   void dispose() {
     _blinkCtrl.dispose();
-    _fallbackCodigoCtrl.dispose();
     _celularCtrl.dispose();
     super.dispose();
   }
@@ -1674,118 +1670,6 @@ class _SushiFighterDetalleScreenState
         setState(() => _yaVoto = true);
       }
     } catch (_) {}
-  }
-
-  /// Fallback por código para el flujo Sushi.
-  Future<void> _mostrarFallbackCodigo() async {
-    _fallbackCodigoCtrl.clear();
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: RDSColor.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) {
-        String? errorLocal;
-        bool procesandoLocal = false;
-        return StatefulBuilder(
-          builder: (ctx2, setLocal) => Padding(
-            padding: EdgeInsets.only(
-              left: 24, right: 24, top: 24,
-              bottom: MediaQuery.of(ctx2).viewInsets.bottom + 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  const Text('🔐', style: TextStyle(fontSize: 28)),
-                  const SizedBox(width: 10),
-                  Text(t('Código del lugar', 'Venue code'),
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700,
-                      color: RDSColor.textPrimary)),
-                ]),
-                const SizedBox(height: 8),
-                Text(
-                  t('Pídele al staff el código de 4 dígitos y escríbelo abajo.', 'Ask the staff for the 4-digit code and type it below.'),
-                  style: TextStyle(fontSize: 14, color: RDSColor.textMuted)),
-                const SizedBox(height: 20),
-                TextField(
-                  controller: _fallbackCodigoCtrl,
-                  keyboardType: TextInputType.number,
-                  maxLength: 4,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800,
-                    letterSpacing: 12),
-                  decoration: InputDecoration(
-                    hintText: '• • • •',
-                    counterText: '',
-                    errorText: errorLocal,
-                    filled: true,
-                    fillColor: RDSColor.card,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: procesandoLocal ? null : () async {
-                      final codigo = _fallbackCodigoCtrl.text.trim();
-                      if (codigo.length < 4) {
-                        setLocal(() => errorLocal = t('Ingresa los 4 dígitos', 'Enter the 4 digits'));
-                        return;
-                      }
-                      final sedeCod = f.sedesVoto.where((s) => s.codigoFallback.isNotEmpty && s.codigoFallback == codigo).toList();
-                      if (sedeCod.isEmpty) {
-                        setLocal(() => errorLocal =
-                          t('Código incorrecto · Pídelo de nuevo al staff', 'Wrong code · Ask the staff again'));
-                        return;
-                      }
-                      setLocal(() { errorLocal = null; procesandoLocal = true; });
-                      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-                      if (uid.isEmpty) { Navigator.pop(ctx2); return; }
-                      final ok = await PasaportesService.registrarCheckIn(
-                        uid: uid,
-                        circuitoId: widget.circuito.id,
-                        paradaId: f.key,
-                        esConsumo: false,
-                        latUsuario: sedeCod.first.lat,
-                        lngUsuario: sedeCod.first.lng,
-                        metodo: 'fallback_codigo');
-                      if (mounted) {
-                        Navigator.pop(ctx2);
-                        if (ok) setState(() { _gpsConfirmado = true; _sedeActualId = sedeCod.first.id; });
-                        if (!ok) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content:  Text(
-                              t('⚠️ No se pudo registrar el check-in. Intenta de nuevo.', '⚠️ Could not register the check-in. Try again.')),
-                            backgroundColor: Colors.red[700]));
-                        }
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: RDSColor.green,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14))),
-                    child: procesandoLocal
-                      ? const SizedBox(height: 20, width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white))
-                      :  Text(t('Validar código', 'Validate code'),
-                          style: TextStyle(fontSize: 16,
-                            fontWeight: FontWeight.w700)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
   }
 
   Future<void> _verificarGPS() async {
@@ -3027,23 +2911,6 @@ class _SushiFighterDetalleScreenState
                         border: Border.all(color: ArcC.red.withOpacity(0.4))),
                       child: Text(_gpsMensaje!,
                         style: pxS(5.5, ArcC.red), textAlign: TextAlign.center)),
-                    // Fallback por código (Sushi)
-                    if (_fallbackIntentado && f.codigoFallback.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Center(
-                          child: TextButton(
-                            onPressed: _mostrarFallbackCodigo,
-                            child: Text(
-                              t('¿Problemas con el GPS? Usa el código del lugar', 'GPS problems? Use the venue code'),
-                              style: TextStyle(
-                                color: RDSColor.gold, fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                decoration: TextDecoration.underline,
-                                decorationColor: RDSColor.gold)),
-                          ),
-                        ),
-                      ),
                   ],
                   const SizedBox(height: 10),
                   // Bloqueo visual pasos siguientes
