@@ -978,7 +978,9 @@ class _HomeBodyState extends State<HomeBody> {
               Builder(builder: (ctx) {
                 final ciudadActual = (_ciudadDetectada ?? kCiudadesRegistradas[0]).ciudad;
                 // Buscar en todas las rutas del servicio (merge Firestore + local)
+                const ocultasAlrededores = {'SENDEROS EN FLOR', 'VEREDAS DE SANTA ELENA'};
                 var alrededores = RutasService().rutas.where((r) {
+                  if (ocultasAlrededores.contains((r['nombre'] ?? '').toString().trim().toUpperCase())) return false;
                   final zona = r['zona']?.toString().toLowerCase().trim() ?? '';
                   if (zona != 'alrededores') return false;
                   if (r['pausada'] == true) return false;
@@ -999,6 +1001,7 @@ class _HomeBodyState extends State<HomeBody> {
                     final zona = override?['zona'] ?? r['zona']?.toString() ?? '';
                     final ciudad = override?['ciudad'] ?? r['ciudad']?.toString() ?? 'Medellín';
                     return zona == 'Alrededores' &&
+                        !ocultasAlrededores.contains(nombre.trim().toUpperCase()) &&
                         normCiudad(ciudad) == normCiudad(ciudadActual) &&
                         r['pausada'] != true &&
                         r['activa'] != false &&
@@ -1015,7 +1018,9 @@ class _HomeBodyState extends State<HomeBody> {
                   // Si sigue vacío, incluir las migradas con zona override
                   if (alrededores.isEmpty) {
                     alrededores = kCiudadZonaOverride.entries.where((e) {
-                      return e.value['zona'] == 'Alrededores' && normCiudad(e.value['ciudad']!) == normCiudad(ciudadActual);
+                      return e.value['zona'] == 'Alrededores' &&
+                          !ocultasAlrededores.contains(e.key.trim().toUpperCase()) &&
+                          normCiudad(e.value['ciudad']!) == normCiudad(ciudadActual);
                     }).map((e) {
                       final nombre = e.key;
                       final base = kRutasData.firstWhere(
@@ -1452,7 +1457,7 @@ class _HomeCircuitoEnCursoCard extends StatelessWidget {
   static Future<_ProgresoCircuito?> _cargarCircuitoEnCurso(String uid) async {
     try {
       final circuitos = await PasaportesService.obtenerPorCiudad('Medellín');
-      final activos = circuitos.where((c) => c.visible).toList();
+      final activos = circuitos.where((c) => c.visible || esAdmin).toList();
 
       _ProgresoCircuito? mejor;
       for (final c in activos) {

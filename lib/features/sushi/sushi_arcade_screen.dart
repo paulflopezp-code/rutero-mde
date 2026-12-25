@@ -65,6 +65,26 @@ TextStyle pxS(double size, Color color, {double? letterSpacing, FontWeight? weig
   );
 
 // ── Modelo liviano para el ranking sushi ─────────────────────────────────────
+/// Una sede física de un participante (marca) con varias sedes.
+class SushiSede {
+  final String id;
+  final String barrio;
+  final String direccion;
+  final String horario;
+  final double lat;
+  final double lng;
+  final String codigoFallback;
+  const SushiSede({
+    required this.id,
+    this.barrio = '',
+    this.direccion = '',
+    this.horario = '',
+    this.lat = 0,
+    this.lng = 0,
+    this.codigoFallback = '',
+  });
+}
+
 class SushiFighter {
   final String id;
   final String emoji;
@@ -92,6 +112,21 @@ class SushiFighter {
   final String imagenUrl; // URL de Firebase Storage — foto real del plato
   /// Código de 4 dígitos para validación offline cuando GPS falla.
   final String codigoFallback;
+  /// Marca (participante). Varias sedes con la misma marca = UN solo participante:
+  /// un voto por plato, cuenta 1 de los 10 y 100 XP de check-in una sola vez.
+  final String marca;
+  /// Id de la parada "principal" de la marca: ahí se guardan votos y pasaporte.
+  final String marcaId;
+  final List<SushiSede> sedes;
+
+  /// Clave de la parada para pasaporte, votos y ranking.
+  String get key => marcaId.isNotEmpty ? marcaId : id;
+
+  /// Sedes donde se puede votar (si no hay lista, la propia).
+  List<SushiSede> get sedesVoto => sedes.isNotEmpty
+      ? sedes
+      : [SushiSede(id: id, barrio: barrio, direccion: direccion, horario: horario,
+          lat: lat, lng: lng, codigoFallback: codigoFallback)];
 
   const SushiFighter({
     required this.id,
@@ -118,6 +153,9 @@ class SushiFighter {
     this.encargado = '',
     this.imagenUrl = '',
     this.codigoFallback = '',
+    this.marca = '',
+    this.marcaId = '',
+    this.sedes = const [],
   });
 
   factory SushiFighter.fromFirestore(String docId, Map<String, dynamic> d) {
@@ -166,7 +204,62 @@ class SushiFighter {
       encargado: d['encargado']?.toString() ?? '',
       imagenUrl: d['fotoURL']?.toString() ?? '',
       codigoFallback: d['codigoFallback']?.toString() ?? '',
+      marca: d['marca']?.toString() ?? '',
+      marcaId: (d['marca']?.toString() ?? '').isEmpty ? '' : (d['marcaId']?.toString() ?? ''),
     );
+  }
+
+  /// Une las sedes de una misma marca en UN solo participante.
+  /// Los votos viven en la parada principal; las demás sedes aportan solo ubicación.
+  static List<SushiFighter> agruparPorMarca(List<SushiFighter> src) {
+    final out = <SushiFighter>[];
+    final grupos = <String, List<SushiFighter>>{};
+    for (final x in src) {
+      if (x.marca.isEmpty) { out.add(x); } else { grupos.putIfAbsent(x.marca, () => []).add(x); }
+    }
+    grupos.forEach((m, l) {
+      l.sort((a, b) => a.id.compareTo(b.id));
+      final llave = l.first.marcaId.isNotEmpty ? l.first.marcaId : l.first.id;
+      final p = l.firstWhere((x) => x.id == llave, orElse: () => l.first);
+      final totalVotos = l.fold<int>(0, (s, x) => s + x.votos);
+      double pond(double Function(SushiFighter) g) => totalVotos > 0
+          ? l.fold<double>(0, (s, x) => s + g(x) * x.votos) / totalVotos
+          : g(p);
+      out.add(SushiFighter(
+        id: p.id,
+        emoji: p.emoji,
+        nombre: p.nombre,
+        restaurante: m,
+        barrio: l.length > 1 ? '${l.length} sedes' : p.barrio,
+        powerScore: pond((x) => x.powerScore),
+        votos: totalVotos,
+        presentacion: pond((x) => x.presentacion.toDouble()).round(),
+        sabor: pond((x) => x.sabor.toDouble()).round(),
+        originalidad: pond((x) => x.originalidad.toDouble()).round(),
+        subiendo: p.subiendo,
+        esLider: p.esLider,
+        lat: p.lat,
+        lng: p.lng,
+        descripcion: p.descripcion,
+        tipoSushi: p.tipoSushi,
+        horario: p.horario,
+        direccion: p.direccion,
+        instagram: p.instagram,
+        tiktok: p.tiktok,
+        whatsapp: p.whatsapp,
+        encargado: p.encargado,
+        imagenUrl: p.imagenUrl.isNotEmpty
+            ? p.imagenUrl
+            : l.firstWhere((x) => x.imagenUrl.isNotEmpty, orElse: () => p).imagenUrl,
+        codigoFallback: p.codigoFallback,
+        marca: m,
+        marcaId: llave,
+        sedes: [for (final x in l) SushiSede(id: x.id, barrio: x.barrio,
+            direccion: x.direccion, horario: x.horario, lat: x.lat, lng: x.lng,
+            codigoFallback: x.codigoFallback)],
+      ));
+    });
+    return out;
   }
 
   // Demo data con coordenadas reales de zonas sushi en Medellín
@@ -253,9 +346,9 @@ class _SushiArcadeScreenState extends State<SushiArcadeScreen>
           .collection('paradas')
           .get();
       if (!mounted) return;
-      final list = snap.docs
+      final list = SushiFighter.agruparPorMarca(snap.docs
           .map((d) => SushiFighter.fromFirestore(d.id, d.data()))
-          .toList();
+          .toList());
       // Ordenar en cliente: powerScore desc, desempate por votos desc
       list.sort((a, b) {
         final cmp = b.powerScore.compareTo(a.powerScore);
@@ -1504,6 +1597,9 @@ class _SushiFighterDetalleScreenState
   int _starP = 0, _starS = 0, _starO = 0;
   bool _votoEnviado = false;
   bool _gpsConfirmado = false;
+  bool _gpsSinVerificar = false; // se votó sin poder leer el GPS (queda marcado)
+  bool _yaVoto = false;          // ya votó este plato (en esta u otra sede de la marca)
+  String? _sedeActualId;         // sede donde hizo el check-in
   bool _gpsVerificando = false;
   String? _gpsMensaje; // null = sin intentar, '' = ok, 'TEXTO' = error
   // Fallback por código cuando el GPS falla en circuito Sushi
@@ -1523,6 +1619,7 @@ class _SushiFighterDetalleScreenState
   void initState() {
     super.initState();
     unawaited(RuteroAnalytics.pantallaVista('sushi_${f.id}'));
+    unawaited(_verificarYaVoto());
     _blinkCtrl = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 700))
       ..repeat(reverse: true);
@@ -1538,6 +1635,46 @@ class _SushiFighterDetalleScreenState
   }
 
   SushiFighter get f => widget.fighter;
+
+  /// Botón que abre Google Maps con la ruta hacia unas coordenadas.
+  Widget _btnNavegar(String etiqueta, double lat, double lng) {
+    return GestureDetector(
+      onTap: () async {
+        final url = Uri.parse(
+          'https://www.google.com/maps/dir/?api=1'
+          '&destination=$lat,$lng'
+          '&travelmode=transit');
+        if (await canLaunchUrl(url)) launchUrl(url,
+          mode: LaunchMode.externalApplication);
+      },
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          color: ArcC.cyan.withOpacity(0.1),
+          border: Border.all(color: ArcC.cyan.withOpacity(0.6))),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          const Icon(Icons.directions_rounded, color: ArcC.cyan, size: 20),
+          const SizedBox(width: 10),
+          Flexible(child: Text(etiqueta, style: pxS(6.5, ArcC.cyan))),
+        ])));
+  }
+
+  /// ¿Ya votó este plato? (la parada del pasaporte es la de la marca)
+  Future<void> _verificarYaVoto() async {
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) return;
+      final doc = await FirebaseFirestore.instance
+          .collection('usuarios').doc(uid)
+          .collection('pasaportes').doc(widget.circuito.id)
+          .collection('paradas').doc(f.key).get()
+          .timeout(const Duration(seconds: 6));
+      if (mounted && doc.data()?['votoSushi'] != null) {
+        setState(() => _yaVoto = true);
+      }
+    } catch (_) {}
+  }
 
   /// Fallback por código para el flujo Sushi.
   Future<void> _mostrarFallbackCodigo() async {
@@ -1600,7 +1737,8 @@ class _SushiFighterDetalleScreenState
                         setLocal(() => errorLocal = t('Ingresa los 4 dígitos', 'Enter the 4 digits'));
                         return;
                       }
-                      if (codigo != f.codigoFallback) {
+                      final sedeCod = f.sedesVoto.where((s) => s.codigoFallback.isNotEmpty && s.codigoFallback == codigo).toList();
+                      if (sedeCod.isEmpty) {
                         setLocal(() => errorLocal =
                           t('Código incorrecto · Pídelo de nuevo al staff', 'Wrong code · Ask the staff again'));
                         return;
@@ -1611,14 +1749,14 @@ class _SushiFighterDetalleScreenState
                       final ok = await PasaportesService.registrarCheckIn(
                         uid: uid,
                         circuitoId: widget.circuito.id,
-                        paradaId: f.id,
+                        paradaId: f.key,
                         esConsumo: false,
-                        latUsuario: f.lat,
-                        lngUsuario: f.lng,
+                        latUsuario: sedeCod.first.lat,
+                        lngUsuario: sedeCod.first.lng,
                         metodo: 'fallback_codigo');
                       if (mounted) {
                         Navigator.pop(ctx2);
-                        if (ok) setState(() { _gpsConfirmado = true; });
+                        if (ok) setState(() { _gpsConfirmado = true; _sedeActualId = sedeCod.first.id; });
                         if (!ok) {
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                             content:  Text(
@@ -1678,14 +1816,21 @@ class _SushiFighterDetalleScreenState
         timeLimit: const Duration(seconds: 15));
       if (!mounted) return;
       // 3 — distancia al restaurante (en metros)
-      final distM = Geolocator.distanceBetween(
-        pos.latitude, pos.longitude, f.lat, f.lng);
+      // Con varias sedes basta estar en cualquiera: se toma la más cercana
+      double distM = double.infinity;
+      String? sedeCerca;
+      for (final sd in f.sedesVoto) {
+        final dd = Geolocator.distanceBetween(
+          pos.latitude, pos.longitude, sd.lat, sd.lng);
+        if (dd < distM) { distM = dd; sedeCerca = sd.id; }
+      }
       const radioPermitidoM = 100.0; // 100m — dentro del restaurante
       // Solo el modo demo (activable por el admin) permite validar a distancia.
       // En modo real TODOS, incluido el admin, deben estar en el restaurante.
       if (distM <= radioPermitidoM || kModoDemo) {
         setState(() {
           _gpsConfirmado = true;
+          _sedeActualId = sedeCerca;
           _gpsVerificando = false;
           _gpsMensaje = '';
           _gpsUltimaLat = pos.latitude;
@@ -1703,7 +1848,6 @@ class _SushiFighterDetalleScreenState
         setState(() {
           _gpsVerificando = false;
           _gpsMensaje = t('Estás a $distTxt del restaurante · acércate más', 'You are $distTxt from the restaurant · get closer');
-          if (f.codigoFallback.isNotEmpty) _fallbackIntentado = true;
         });
       }
     } catch (_) {
@@ -1713,11 +1857,22 @@ class _SushiFighterDetalleScreenState
         motivo: 'gps_error',
       ));
       if (!mounted) return;
+      // Sin señal GPS: no se le pide nada al mesero. Puede continuar; la foto de la
+      // factura es la prueba y el voto queda marcado "sin GPS" para revisión.
       setState(() {
         _gpsVerificando = false;
-        _gpsMensaje = t('No se pudo obtener GPS · intenta de nuevo', 'Could not get GPS · try again');
-        if (f.codigoFallback.isNotEmpty) _fallbackIntentado = true;
+        _gpsConfirmado = true;
+        _gpsSinVerificar = true;
+        _gpsMensaje = '';
       });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          backgroundColor: ArcC.panel,
+          content: Text(t('Sin señal GPS · continúa: tu voto se enviará en cuanto haya conexión',
+              'No GPS signal · keep going: your vote will be sent as soon as you are connected'),
+            style: pxS(6, ArcC.gold)),
+          duration: const Duration(seconds: 4)));
+      }
     }
   }
 
@@ -2090,7 +2245,7 @@ class _SushiFighterDetalleScreenState
         final paradasSnap = await pasRef.collection('paradas').get()
             .timeout(const Duration(seconds: 6));
         final votados = paradasSnap.docs
-            .where((d) => d.id != f.id && d.data()['votoSushi'] != null)
+            .where((d) => d.id != f.key && d.data()['votoSushi'] != null)
             .length + 1;
         if (votados >= 10) bonusCompletar = xpCompletar;
       }
@@ -2106,8 +2261,11 @@ class _SushiFighterDetalleScreenState
     // Voto en pasaporte del usuario
     final paradaRef = db.collection('usuarios').doc(uid)
         .collection('pasaportes').doc(widget.circuito.id)
-        .collection('paradas').doc(f.id);
+        .collection('paradas').doc(f.key);
     batch.set(paradaRef, {
+      'marca': f.marca,
+      'sedeId': _sedeActualId ?? f.id,
+      'gpsVerificado': !_gpsSinVerificar,
       'votoSushi': {
         'presentacion':   presentacion,
         'sabor':          sabor,
@@ -2137,7 +2295,7 @@ class _SushiFighterDetalleScreenState
     // Acumulados en la parada del circuito (para ranking y barras)
     batch.set(db.collection('circuitos_festivales')
         .doc(widget.circuito.id)
-        .collection('paradas').doc(f.id), {
+        .collection('paradas').doc(f.key), {
       'votosCount':        FieldValue.increment(1),
       'powerScoreTotal':   FieldValue.increment(powerScore),
       'presentacionTotal': FieldValue.increment(presentacion),
@@ -2169,6 +2327,14 @@ class _SushiFighterDetalleScreenState
   }
 
   Future<void> _votar() async {
+    if (_yaVoto) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        backgroundColor: ArcC.red,
+        content: Text(t('Ya votaste este plato (cuenta en todas sus sedes)', 'You already voted for this dish (it counts across all its locations)'),
+          style: pxS(6, ArcC.gold)),
+        duration: const Duration(seconds: 3)));
+      return;
+    }
     // ── Validaciones en cliente (doble seguridad) ─────────────────────────
     // En modo demo se saltan GPS, código y foto — solo las estrellas son requeridas.
     if (!kModoDemo && !_gpsConfirmado) {
@@ -2245,7 +2411,7 @@ class _SushiFighterDetalleScreenState
               if (fotoPlatoUrl != null)   update['votoSushi.fotoVotoUrl']    = fotoPlatoUrl;
               db.collection('usuarios').doc(uid)
                   .collection('pasaportes').doc(widget.circuito.id)
-                  .collection('paradas').doc(f.id)
+                  .collection('paradas').doc(f.key)
                   .update(update)
                   .catchError((e) => debugPrint('⚠️ update fotos urls: $e'));
             }
@@ -2536,7 +2702,16 @@ class _SushiFighterDetalleScreenState
                 _infoRow(t('🏯 LUGAR', '🏯 PLACE'), f.restaurante),
                 const SizedBox(height: 6),
                 _infoRow(t('📍 BARRIO', '📍 NEIGHBORHOOD'), f.barrio),
-                if (f.direccion.isNotEmpty) ...[
+                if (f.sedes.length > 1) ...[
+                  const SizedBox(height: 6),
+                  for (final sd in f.sedes) ...[
+                    _infoRow(t('📍 SEDE', '📍 LOCATION'),
+                        [sd.barrio, sd.direccion].where((x) => x.isNotEmpty).join(' · ')),
+                    const SizedBox(height: 4),
+                  ],
+                  Text(t('Vota una sola vez: cuenta en todas las sedes.', 'Vote once: it counts at every location.'),
+                      style: pxS(5, ArcC.gold)),
+                ] else if (f.direccion.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   _infoRow(t('🗺 DIRECCIÓN', '🗺 ADDRESS'), f.direccion),
                 ],
@@ -2588,7 +2763,26 @@ class _SushiFighterDetalleScreenState
                 const SizedBox(height: 6),
                 Text('${f.barrio.toUpperCase()} · MEDELLÍN',
                   style: pxS(5, ArcC.fg3)),
-                if (f.direccion.isNotEmpty) ...[
+                if (f.sedes.length > 1) ...[
+                  for (final sd in f.sedes) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: ArcC.cyan.withOpacity(0.06),
+                        border: Border.all(color: ArcC.cyan.withOpacity(0.2))),
+                      child: Row(children: [
+                        const Icon(Icons.place_rounded, color: ArcC.cyan, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(
+                          [sd.barrio, sd.direccion].where((x) => x.isNotEmpty).join(' · '),
+                          style: const TextStyle(fontSize: 15, color: ArcC.fg,
+                            decoration: TextDecoration.none, height: 1.5,
+                            fontWeight: FontWeight.w600))),
+                      ])),
+                  ],
+                ] else if (f.direccion.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Container(
                     width: double.infinity,
@@ -2630,27 +2824,16 @@ class _SushiFighterDetalleScreenState
                   _buildTipsViaje(f.barrio),
                 ],
                 const SizedBox(height: 14),
-                // ── Botón navegación Google Maps ───────────────────────────
-                GestureDetector(
-                  onTap: () async {
-                    // Abre Google Maps en modo navegación con coordenadas exactas
-                    final url = Uri.parse(
-                      'https://www.google.com/maps/dir/?api=1'
-                      '&destination=${f.lat},${f.lng}'
-                      '&travelmode=transit');
-                    if (await canLaunchUrl(url)) launchUrl(url,
-                      mode: LaunchMode.externalApplication);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
-                      color: ArcC.cyan.withOpacity(0.1),
-                      border: Border.all(color: ArcC.cyan.withOpacity(0.6))),
-                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      const Icon(Icons.directions_rounded, color: ArcC.cyan, size: 20),
-                      const SizedBox(width: 10),
-                      Text(t('CÓMO LLEGAR — NAVEGACIÓN', 'HOW TO GET THERE — NAVIGATION'), style: pxS(6.5, ArcC.cyan)),
-                    ]))),
+                // ── Botón navegación Google Maps (uno por sede) ────────────
+                if (f.sedes.length > 1) ...[
+                  for (final sd in f.sedes) ...[
+                    _btnNavegar(
+                      t('CÓMO LLEGAR — ${sd.barrio.toUpperCase()}', 'HOW TO GET THERE — ${sd.barrio.toUpperCase()}'),
+                      sd.lat, sd.lng),
+                    const SizedBox(height: 8),
+                  ],
+                ] else
+                  _btnNavegar(t('CÓMO LLEGAR — NAVEGACIÓN', 'HOW TO GET THERE — NAVIGATION'), f.lat, f.lng),
               ])),
             // ── Redes sociales ──
             if (f.instagram.isNotEmpty || f.tiktok.isNotEmpty || f.whatsapp.isNotEmpty)
@@ -3096,7 +3279,8 @@ class _SushiFighterDetalleScreenState
                           Text(t('ENVIANDO VOTO...', 'SENDING VOTE...'), style: pxS(6, ArcC.gold)),
                         ])
                       : Text(
-                          votoListo ? t('⚔ ENVIAR VOTO · +150 XP', '⚔ SEND VOTE · +150 XP') : t('COMPLETA LOS 5 PASOS', 'COMPLETE THE 5 STEPS'),
+                          _yaVoto ? t('✔ YA VOTASTE ESTE PLATO', '✔ YOU ALREADY VOTED FOR THIS DISH')
+                          : votoListo ? t('⚔ ENVIAR VOTO · +150 XP', '⚔ SEND VOTE · +150 XP') : t('COMPLETA LOS 5 PASOS', 'COMPLETE THE 5 STEPS'),
                           style: pxS(6.5, votoListo ? ArcC.gold : ArcC.fg3),
                           textAlign: TextAlign.center))),
               ])),

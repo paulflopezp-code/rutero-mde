@@ -346,7 +346,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     String lugaresCircuitosStr = '';
     try {
       final circuitos = await PasaportesService.obtenerPorCiudad('Medellín');
-      final activos = circuitos.where((c) => c.esActivo).toList();
+      final activos = circuitos.where((c) => c.esActivo && !c.esProspecto).toList();
       if (activos.isNotEmpty) {
         final buffer = StringBuffer();
         for (final c in activos) {

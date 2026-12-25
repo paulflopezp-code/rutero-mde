@@ -85,7 +85,9 @@ const String kRuteroMapStyle = '''[
     {"featureType":"administrative","elementType":"geometry","stylers":[{"color":"#2d4a24"}]},
     {"featureType":"administrative.country","elementType":"labels.text.fill","stylers":[{"color":"#9e9e9e"}]},
     {"featureType":"administrative.locality","elementType":"labels.text.fill","stylers":[{"color":"#bdbdbd"}]},
-    {"featureType":"poi","elementType":"labels.text.fill","stylers":[{"color":"#757575"}]},
+    {"featureType":"poi","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.business","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.park","stylers":[{"visibility":"on"}]},
     {"featureType":"poi.park","elementType":"geometry","stylers":[{"color":"#1a2b16"}]},
     {"featureType":"poi.park","elementType":"labels.text.fill","stylers":[{"color":"#4a6741"}]},
     {"featureType":"road","elementType":"geometry.fill","stylers":[{"color":"#1c2918"}]},
@@ -96,7 +98,20 @@ const String kRuteroMapStyle = '''[
     {"featureType":"road.highway.controlled_access","elementType":"geometry","stylers":[{"color":"#3d5e31"}]},
     {"featureType":"transit","elementType":"geometry","stylers":[{"color":"#2f3948"}]},
     {"featureType":"water","elementType":"geometry","stylers":[{"color":"#0a1a2e"}]},
-    {"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#515c6d"}]}
+    {"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#515c6d"}]},
+    {"featureType":"poi","elementType":"labels","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.attraction","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.business","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.government","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.medical","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.place_of_worship","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.school","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.sports_complex","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.park","elementType":"labels","stylers":[{"visibility":"off"}]},
+    {"featureType":"transit.station","stylers":[{"visibility":"off"}]},
+    {"featureType":"transit","elementType":"labels.icon","stylers":[{"visibility":"off"}]},
+    {"featureType":"road","elementType":"labels.icon","stylers":[{"visibility":"off"}]},
+    {"featureType":"landscape.man_made","elementType":"labels","stylers":[{"visibility":"off"}]}
   ]''';
 
 class MapScreen extends StatefulWidget {
@@ -500,21 +515,29 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     }
   }
 
-  Future<BitmapDescriptor> _crearPinWhoosh({required bool seleccionado}) async {
-    const size = 28.0;
+  /// Pin de transporte al estilo Rutero: disco oscuro, aro de color y emoji centrado.
+  Future<BitmapDescriptor> _crearPinTransporte({
+    required String emoji,
+    required Color aro,
+    required bool seleccionado,
+  }) async {
+    const size = 64.0;
+    const c = Offset(size / 2, size / 2);
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    final paint = Paint()
-      ..color = seleccionado ? const Color(0xFFE6B800) : const Color(0xFFFFD700)
-      ..style = PaintingStyle.fill;
-    final border = Paint()
-      ..color = Colors.white.withOpacity(seleccionado ? 1.0 : 0.7)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = seleccionado ? 2.5 : 1.5;
-    canvas.drawCircle(const Offset(size / 2, size / 2), size / 2 - 1, paint);
-    canvas.drawCircle(const Offset(size / 2, size / 2), size / 2 - 1, border);
+    canvas.drawCircle(Offset(c.dx, c.dy + 2), size / 2 - 5,
+      Paint()
+        ..color = Colors.black.withOpacity(0.35)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    canvas.drawCircle(c, size / 2 - 6,
+      Paint()..color = const Color(0xFF0D1A0B));
+    canvas.drawCircle(c, size / 2 - 6,
+      Paint()
+        ..color = aro
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = seleccionado ? 5.0 : 3.0);
     final tp = TextPainter(
-      text: const TextSpan(text: '🛴', style: TextStyle(fontSize: 14)),
+      text: TextSpan(text: emoji, style: const TextStyle(fontSize: 28)),
       textDirection: TextDirection.ltr);
     tp.layout();
     tp.paint(canvas, Offset((size - tp.width) / 2, (size - tp.height) / 2));
@@ -523,28 +546,13 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     return BitmapDescriptor.fromBytes(bytes!.buffer.asUint8List());
   }
 
-  Future<BitmapDescriptor> _crearPinEnCicla({required bool seleccionado}) async {
-    const size = 28.0;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    final paint = Paint()
-      ..color = seleccionado ? const Color(0xFF004FA3) : const Color(0xFF0066CC)
-      ..style = PaintingStyle.fill;
-    final border = Paint()
-      ..color = Colors.white.withOpacity(seleccionado ? 1.0 : 0.7)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = seleccionado ? 2.5 : 1.5;
-    canvas.drawCircle(const Offset(size / 2, size / 2), size / 2 - 1, paint);
-    canvas.drawCircle(const Offset(size / 2, size / 2), size / 2 - 1, border);
-    final tp = TextPainter(
-      text: const TextSpan(text: '🚲', style: TextStyle(fontSize: 14)),
-      textDirection: TextDirection.ltr);
-    tp.layout();
-    tp.paint(canvas, Offset((size - tp.width) / 2, (size - tp.height) / 2));
-    final img = await recorder.endRecording().toImage(size.toInt(), size.toInt());
-    final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
-    return BitmapDescriptor.fromBytes(bytes!.buffer.asUint8List());
-  }
+  Future<BitmapDescriptor> _crearPinWhoosh({required bool seleccionado}) =>
+      _crearPinTransporte(
+        emoji: '🛴', aro: const Color(0xFFD4A62A), seleccionado: seleccionado);
+
+  Future<BitmapDescriptor> _crearPinEnCicla({required bool seleccionado}) =>
+      _crearPinTransporte(
+        emoji: '🚲', aro: const Color(0xFF6F9BC4), seleccionado: seleccionado);
 
   Future<void> _cargarRutasDesbloqueadas() async {
     if (_rutasDesbloqueadasCargadas) return;
@@ -633,9 +641,22 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     {"featureType":"water","elementType":"geometry","stylers":[{"color":"#0a1a2a"}]},
     {"featureType":"poi.park","elementType":"geometry","stylers":[{"color":"#0d1f0d"}]},
     {"featureType":"transit","elementType":"geometry","stylers":[{"color":"#1a2a14"}]},
+    {"featureType":"poi","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.park","stylers":[{"visibility":"on"}]},
+    {"featureType":"transit.station","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi","elementType":"labels","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.attraction","stylers":[{"visibility":"off"}]},
     {"featureType":"poi.business","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.government","stylers":[{"visibility":"off"}]},
     {"featureType":"poi.medical","stylers":[{"visibility":"off"}]},
-    {"featureType":"poi.sports_complex","stylers":[{"visibility":"off"}]}
+    {"featureType":"poi.place_of_worship","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.school","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.sports_complex","stylers":[{"visibility":"off"}]},
+    {"featureType":"poi.park","elementType":"labels","stylers":[{"visibility":"off"}]},
+    {"featureType":"transit.station","stylers":[{"visibility":"off"}]},
+    {"featureType":"transit","elementType":"labels.icon","stylers":[{"visibility":"off"}]},
+    {"featureType":"road","elementType":"labels.icon","stylers":[{"visibility":"off"}]},
+    {"featureType":"landscape.man_made","elementType":"labels","stylers":[{"visibility":"off"}]}
   ]''';
 
   /// Devuelve los sitios filtrados, usando caché para evitar reconstruir en cada build.

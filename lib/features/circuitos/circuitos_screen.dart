@@ -328,6 +328,10 @@ class _PasaportesSectionState extends State<PasaportesSection> {
     final visibles = _circuitos?.where((c) => !c.esProspecto).toList() ?? [];
     final activos = visibles.where((c) => c.esActivo).toList();
     final proximos = visibles.where((c) => c.esProximo).toList();
+    // Ocultos (visible: false): solo el admin los ve para seguir trabajando en ellos
+    final ocultos = esAdmin
+        ? (_circuitos?.where((c) => c.esProspecto).toList() ?? <CircuitoFestival>[])
+        : <CircuitoFestival>[];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SectionHeader(
         titulo: t('🗂️ PASAPORTES', '🗂️ PASSPORTS'),
@@ -337,7 +341,7 @@ class _PasaportesSectionState extends State<PasaportesSection> {
             '${proximos.length} próximo${proximos.length == 1 ? '' : 's'} '
             'en ${widget.ciudadDetectada}'),
       const SizedBox(height: 12),
-      if (visibles.isEmpty)
+      if (visibles.isEmpty && ocultos.isEmpty)
         _PasaportesEmpty(ciudad: widget.ciudadDetectada)
       else ...[
         if (activos.isNotEmpty) ...[
@@ -349,6 +353,11 @@ class _PasaportesSectionState extends State<PasaportesSection> {
           _PasSubLabel(t('🔜 PRÓXIMOS', '🔜 UPCOMING')),
           ...proximos.map((c) => _CircuitoCardChico(circuito: c)),
         ],
+      ],
+      if (ocultos.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        _PasSubLabel(t('🔒 OCULTOS · SOLO TÚ LOS VES (ADMIN)', '🔒 HIDDEN · ONLY YOU SEE THESE (ADMIN)')),
+        ...ocultos.map((c) => _CircuitoCardGrande(circuito: c)),
       ],
       const SizedBox(height: 8),
     ]);
@@ -967,7 +976,7 @@ class _RankingPasaporteScreenState extends State<_RankingPasaporteScreen> {
         final list = snap.docs
             .map((d) => SushiFighter.fromFirestore(d.id, d.data()))
             .toList();
-        fighters = list.isNotEmpty ? list : SushiFighter.demo;
+        fighters = list.isNotEmpty ? SushiFighter.agruparPorMarca(list) : SushiFighter.demo;
       } catch (_) {
         fighters = SushiFighter.demo;
       }
@@ -2505,6 +2514,7 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
   bool _cargando = true;
   ParadaCircuito? _paradaSeleccionada;
   GoogleMapController? _mapaCtrl;
+  bool _ubicOk = false; // permiso de ubicación concedido → punto azul del comensal
 
   // ── Sponsor del circuito — viene de Firestore, nulo = no mostrar ──
   Map<String, dynamic>? _sponsor;
@@ -2513,6 +2523,25 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
   List<SushiFighter> _fightersCarrusel = [];
   // ── Lista completa de fighters (para navegar al detalle desde el mapa) ──
   List<SushiFighter> _fightersTodos = [];
+
+  /// Foto del plato de una sede: si no tiene, usa la de cualquier otra sede de la misma marca.
+  String _fotoDe(SushiFighter f) {
+    if (f.imagenUrl.isNotEmpty || f.marca.isEmpty) return f.imagenUrl;
+    for (final x in _fightersTodos) {
+      if (x.marca == f.marca && x.imagenUrl.isNotEmpty) return x.imagenUrl;
+    }
+    return '';
+  }
+
+  /// Nombre del plato de una sede: si no tiene, usa el de otra sede de la misma marca.
+  String _platoDe(SushiFighter f) {
+    bool vacio(String n) => n.trim().isEmpty || n.trim() == '???';
+    if (!vacio(f.nombre) || f.marca.isEmpty) return f.nombre;
+    for (final x in _fightersTodos) {
+      if (x.marca == f.marca && !vacio(x.nombre)) return x.nombre;
+    }
+    return f.nombre;
+  }
   final PageController _carruselCtrl = PageController(viewportFraction: 0.72);
   int _carruselIdx = 0;
 
@@ -2573,6 +2602,10 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
       if (status == LocationPermission.denied) {
         status = await Geolocator.requestPermission();
       }
+      final ok = status == LocationPermission.whileInUse ||
+          status == LocationPermission.always;
+      // Al conceder el permiso se reconstruye el mapa para que aparezca el punto azul del comensal
+      if (mounted && ok != _ubicOk) setState(() => _ubicOk = ok);
     } catch (_) {}
   }
 
@@ -2765,18 +2798,21 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
 
       for (int idx = 0; idx < fighters.length; idx++) {
         final f = fighters[idx];
-        final String cacheKey = 'sushi_${f.emoji}';
+        // Visitado = el comensal ya hizo check-in/votó (la parada del pasaporte es la de la marca)
+        final String llaveVisita = f.marcaId.isNotEmpty ? f.marcaId : f.id;
+        final bool visitadoSushi = widget.progreso[llaveVisita] ?? false;
+        final String cacheKey = 'sushi_${f.emoji}_${visitadoSushi ? 1 : 0}';
         if (!_pinCache.containsKey(cacheKey)) {
           try {
             _pinCache[cacheKey] = await _crearPinMuseo(
               emoji: f.emoji,
-              visitado: f.esLider,
+              visitado: visitadoSushi,
               esMuseo: false,
               colorVisitado: const Color(0xFFFFD700),
             );
           } catch (_) {
-            _pinCache[cacheKey] = f.esLider
-                ? BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueYellow)
+            _pinCache[cacheKey] = visitadoSushi
+                ? BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen)
                 : BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed);
           }
         }
@@ -2791,7 +2827,7 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
           ),
           onTap: () {
             final parada = ParadaCircuito(
-              id: f.id,
+              id: llaveVisita,
               sitioId: f.id,
               nombre: f.restaurante,
               descripcion: f.nombre,
@@ -2928,7 +2964,7 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
                 target: _centroMapa, zoom: 13.5),
               markers: _markers,
               mapType: MapType.normal,
-              myLocationEnabled: true,
+              myLocationEnabled: _ubicOk,
               myLocationButtonEnabled: false,   // ← desactivado: botón nativo queda bajo batería
               zoomControlsEnabled: false,
               mapToolbarEnabled: false,
@@ -3068,7 +3104,7 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
                           setState(() => _paradaSeleccionada = ParadaCircuito(
                             id: f.id, sitioId: f.id,
                             nombre: f.restaurante,
-                            descripcion: f.nombre,
+                            descripcion: _platoDe(f),
                             emoji: f.emoji,
                             lat: f.lat, lng: f.lng,
                             barrio: f.barrio, zona: 'sushi',
@@ -3096,12 +3132,12 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
                             child: Stack(children: [
                               // Foto del plato
                               Positioned.fill(
-                                child: f.imagenUrl.isEmpty
+                                child: _fotoDe(f).isEmpty
                                   ? Container(
                                       color: RDSColor.surface,
                                       child: Center(child: Text(f.emoji,
                                         style: const TextStyle(fontSize: 36))))
-                                  : Image(image: CachedNetworkImageProvider(f.imagenUrl),
+                                  : Image(image: CachedNetworkImageProvider(_fotoDe(f)),
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, __, ___) => Container(
                                     color: RDSColor.surface,
@@ -3134,7 +3170,7 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
                                       Row(children: [
                                         Text('${f.emoji} ',
                                           style: const TextStyle(fontSize: 10)),
-                                        Expanded(child: Text(f.nombre,
+                                        Expanded(child: Text(_platoDe(f),
                                           style: const TextStyle(
                                             color: Colors.white70,
                                             fontSize: 10),
@@ -3329,12 +3365,19 @@ class _MapaPasaporteScreenState extends State<_MapaPasaporteScreen> {
                 final visitada = widget.progreso[parada.id] ?? false;
                 // Sushi: ir directo a la pantalla de detalle del fighter
                 if (widget.circuito.esSushi) {
-                  final idx = _fightersTodos.indexWhere((f) => f.id == parada.id);
+                  final idx = _fightersTodos.indexWhere((f) => f.id == parada.id || (f.marcaId.isNotEmpty && f.marcaId == parada.id));
                   if (idx >= 0) {
                     await RuteroNav.push(
                       context,
                       SushiFighterDetalleScreen(
-                        fighter: _fightersTodos[idx],
+                        // Varias sedes de una marca = un solo participante (todas sus sedes juntas)
+                        fighter: (() {
+                          final tocado = _fightersTodos[idx];
+                          if (tocado.marca.isEmpty) return tocado;
+                          final unido = SushiFighter.agruparPorMarca(_fightersTodos)
+                              .where((x) => x.marca == tocado.marca);
+                          return unido.isNotEmpty ? unido.first : tocado;
+                        })(),
                         rank: idx + 1,
                         circuito: widget.circuito,
                       ),
